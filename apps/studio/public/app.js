@@ -5,13 +5,41 @@ const blockList = document.getElementById("block-list");
 const flowDetails = document.getElementById("flow-details");
 const flowInput = document.getElementById("flow-input");
 const flowOutput = document.getElementById("flow-output");
+const tracePanel = document.getElementById("trace-panel");
 const runButton = document.getElementById("run-flow");
+const nodesEl = document.getElementById("nodes");
+const edgesEl = document.getElementById("edges");
+const canvasEl = document.getElementById("canvas");
+const zoomInButton = document.getElementById("zoom-in");
+const zoomOutButton = document.getElementById("zoom-out");
+const zoomLevel = document.getElementById("zoom-level");
+const fitViewButton = document.getElementById("fit-view");
+const autoLayoutButton = document.getElementById("auto-layout");
 
 const flowCount = document.getElementById("flow-count");
 const blockCount = document.getElementById("block-count");
 const runtimeMode = document.getElementById("runtime-mode");
 
-let selectedFlow = null;
+const state = {
+  project: null,
+  flows: [],
+  blocks: [],
+  selectedFlow: null,
+  nodes: [],
+  edges: [],
+  positions: new Map(),
+  selectedNodeId: null
+};
+
+const view = {
+  x: 0,
+  y: 0,
+  scale: 1
+};
+
+let connectState = null;
+let dragState = null;
+let panState = null;
 
 async function fetchJson(path) {
   const res = await fetch(path);
@@ -19,14 +47,22 @@ async function fetchJson(path) {
   return res.json();
 }
 
+function setStatus(label) {
+  statusEl.textContent = label;
+}
+
 async function loadStudio() {
   try {
-    statusEl.textContent = "Syncing…";
+    setStatus("Syncing…");
     const [project, flows, blocks] = await Promise.all([
       fetchJson("/api/project"),
       fetchJson("/api/flows"),
       fetchJson("/api/blocks")
     ]);
+
+    state.project = project;
+    state.flows = flows;
+    state.blocks = blocks;
 
     projectCard.innerHTML = `
       <div class="card-title">${project.name}</div>
@@ -37,65 +73,367 @@ async function loadStudio() {
     blockCount.textContent = blocks.length;
     runtimeMode.textContent = project.runtime?.mode ?? "—";
 
-    flowList.innerHTML = flows
-      .map(
-        (flow) => `
-          <div class="list-item" data-id="${flow.id}">
-            <strong>${flow.name}</strong>
-            <small>${flow.id}</small>
-          </div>
-        `
-      )
-      .join("");
+    renderFlowList();
+    renderBlockLibrary();
 
-    blockList.innerHTML = blocks
-      .map(
-        (block) => `
-          <div class="list-item">
-            <strong>${block.displayName}</strong>
-            <small>${block.id} · ${block.kind}</small>
-          </div>
-        `
-      )
-      .join("");
-
-    flowList.querySelectorAll(".list-item").forEach((item) => {
-      item.addEventListener("click", async () => {
-        flowList.querySelectorAll(".list-item").forEach((node) => node.classList.remove("active"));
-        item.classList.add("active");
-        const id = item.dataset.id;
-        selectedFlow = await fetchJson(`/api/flows/${id}`);
-        flowDetails.innerHTML = `
-          <div class="card-title">${selectedFlow.name}</div>
-          <div class="card-meta">${selectedFlow.nodes.length} nodes · ${selectedFlow.edges.length} edges</div>
-        `;
-      });
-    });
-
-    statusEl.textContent = "Online";
+    setStatus("Online");
   } catch (error) {
-    statusEl.textContent = "Offline";
+    setStatus("Offline");
     projectCard.innerHTML = `<div class="card-title">No connection</div><div class="card-meta">${error.message}</div>`;
   }
 }
 
+function renderFlowList() {
+  flowList.innerHTML = state.flows
+    .map(
+      (flow) => `
+        <div class="list-item" data-id="${flow.id}">
+          <strong>${flow.name}</strong>
+          <small>${flow.id}</small>
+        </div>
+      `
+    )
+    .join("");
+
+  flowList.querySelectorAll(".list-item").forEach((item) => {
+    item.addEventListener("click", async () => {
+      flowList.querySelectorAll(".list-item").forEach((node) => node.classList.remove("active"));
+      item.classList.add("active");
+      await loadFlow(item.dataset.id);
+    });
+  });
+}
+
+function renderBlockLibrary() {
+  blockList.innerHTML = state.blocks
+    .map(
+      (block) => `
+        <div class="list-item" data-block="${block.id}">
+          <strong>${block.displayName}</strong>
+          <small>${block.id} · ${block.kind}</small>
+        </div>
+      `
+    )
+    .join("");
+
+  blockList.querySelectorAll(".list-item").forEach((item) => {
+    item.addEventListener("dblclick", () => {
+      const block = state.blocks.find((entry) => entry.id === item.dataset.block);
+      if (!block || !state.selectedFlow) return;
+      const newNode = {
+        id: `node_${Date.now()}`,
+        kind: block.kind,
+        blockRef: `fastcode/${block.id}@${block.version}`,
+        config: {}
+      };
+      state.nodes.push(newNode);
+      const position = getCanvasCenter();
+      state.positions.set(newNode.id, { x: position.x, y: position.y });
+      renderCanvas();
+      setSelection(newNode.id);
+    });
+  });
+}
+
+async function loadFlow(flowId) {
+  const flow = await fetchJson(`/api/flows/${flowId}`);
+  state.selectedFlow = flow;
+  state.nodes = flow.nodes.map((node) => ({ ...node }));
+  state.edges = flow.edges.map((edge) => ({ ...edge }));
+  state.positions = new Map();
+  state.selectedNodeId = null;
+  layoutNodes();
+  renderCanvas();
+  flowDetails.innerHTML = `
+    <div class="card-title">${flow.name}</div>
+    <div class="card-meta">${flow.nodes.length} nodes · ${flow.edges.length} edges</div>
+  `;
+}
+
+function layoutNodes() {
+  const columns = {
+    input: 0,
+    process: 1,
+    control: 1,
+    output: 2
+  };
+  const spacingX = 260;
+  const spacingY = 140;
+  const columnCounts = new Map();
+  for (const node of state.nodes) {
+    const column = columns[node.kind] ?? 1;
+    const count = (columnCounts.get(column) ?? 0) + 1;
+    columnCounts.set(column, count);
+    const x = 80 + column * spacingX;
+    const y = 80 + (count - 1) * spacingY;
+    state.positions.set(node.id, { x, y });
+  }
+  view.x = 0;
+  view.y = 0;
+  view.scale = 1;
+  updateView();
+}
+
+function renderCanvas() {
+  nodesEl.innerHTML = "";
+  edgesEl.innerHTML = "";
+  for (const node of state.nodes) {
+    const position = state.positions.get(node.id) ?? { x: 80, y: 80 };
+    const block = resolveBlock(node.blockRef);
+    const nodeEl = document.createElement("div");
+    nodeEl.className = `node${state.selectedNodeId === node.id ? " selected" : ""}`;
+    nodeEl.style.left = `${position.x}px`;
+    nodeEl.style.top = `${position.y}px`;
+    nodeEl.dataset.node = node.id;
+    nodeEl.innerHTML = `
+      <div class="node-header">
+        <div class="node-title">${block?.displayName ?? node.blockRef}</div>
+        <div class="node-kind">${node.kind}</div>
+      </div>
+      <div class="ports">
+        ${renderPorts(block?.inputPorts ?? {}, "input")}
+        ${renderPorts(block?.outputPorts ?? {}, "output")}
+      </div>
+    `;
+    nodeEl.addEventListener("mousedown", (event) => startDrag(event, node.id));
+    nodeEl.addEventListener("click", () => setSelection(node.id));
+    nodesEl.appendChild(nodeEl);
+  }
+  drawEdges();
+}
+
+function renderPorts(ports, type) {
+  return Object.keys(ports)
+    .map(
+      (port) => `
+        <div class="port ${type}" data-port="${port}" data-kind="${type}">
+          ${type === "input" ? `<span class="dot" data-port-dot="${port}" data-kind="${type}"></span>` : ""}
+          <span>${port}</span>
+          ${type === "output" ? `<span class="dot" data-port-dot="${port}" data-kind="${type}"></span>` : ""}
+        </div>
+      `
+    )
+    .join("");
+}
+
+function resolveBlock(blockRef) {
+  if (!blockRef) return null;
+  const id = blockRef.includes("/") ? blockRef.split("/")[1].split("@")[0] : blockRef;
+  return state.blocks.find((block) => block.id === id) ?? null;
+}
+
+function drawEdges(preview) {
+  edgesEl.innerHTML = "";
+  const canvasRect = canvasEl.getBoundingClientRect();
+  for (const edge of state.edges) {
+    const from = findPortPosition(edge.from.node, edge.from.port, "output", canvasRect);
+    const to = findPortPosition(edge.to.node, edge.to.port, "input", canvasRect);
+    if (!from || !to) continue;
+    edgesEl.appendChild(renderEdgePath(from, to));
+  }
+  if (preview) {
+    edgesEl.appendChild(renderEdgePath(preview.from, preview.to, true));
+  }
+}
+
+function renderEdgePath(from, to, preview = false) {
+  const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  const dx = Math.max(80, Math.abs(to.x - from.x) * 0.5);
+  const d = `M ${from.x} ${from.y} C ${from.x + dx} ${from.y}, ${to.x - dx} ${to.y}, ${to.x} ${to.y}`;
+  path.setAttribute("d", d);
+  path.setAttribute("fill", "none");
+  path.setAttribute("stroke", preview ? "#21506d" : "#2b2b2b");
+  path.setAttribute("stroke-width", preview ? "2.5" : "2");
+  path.setAttribute("stroke-opacity", preview ? "0.6" : "0.4");
+  return path;
+}
+
+function findPortPosition(nodeId, port, kind, canvasRect) {
+  const nodeEl = nodesEl.querySelector(`[data-node="${nodeId}"]`);
+  if (!nodeEl) return null;
+  const portEl = nodeEl.querySelector(`[data-port="${port}"] [data-port-dot][data-kind="${kind}"]`);
+  if (!portEl) return null;
+  const rect = portEl.getBoundingClientRect();
+  return {
+    x: rect.left - canvasRect.left + rect.width / 2,
+    y: rect.top - canvasRect.top + rect.height / 2
+  };
+}
+
+function startDrag(event, nodeId) {
+  if (event.target?.dataset?.portDot) {
+    startConnect(event, nodeId, event.target.dataset.portDot, event.target.dataset.kind);
+    return;
+  }
+  dragState = {
+    nodeId,
+    startX: event.clientX,
+    startY: event.clientY,
+    origin: state.positions.get(nodeId)
+  };
+  document.addEventListener("mousemove", onDrag);
+  document.addEventListener("mouseup", stopDrag);
+}
+
+function onDrag(event) {
+  if (!dragState) return;
+  const dx = (event.clientX - dragState.startX) / view.scale;
+  const dy = (event.clientY - dragState.startY) / view.scale;
+  state.positions.set(dragState.nodeId, {
+    x: dragState.origin.x + dx,
+    y: dragState.origin.y + dy
+  });
+  renderCanvas();
+}
+
+function stopDrag() {
+  dragState = null;
+  document.removeEventListener("mousemove", onDrag);
+  document.removeEventListener("mouseup", stopDrag);
+}
+
+function startConnect(event, nodeId, port, kind) {
+  if (kind !== "output") return;
+  event.stopPropagation();
+  const canvasRect = canvasEl.getBoundingClientRect();
+  const from = findPortPosition(nodeId, port, "output", canvasRect);
+  connectState = { nodeId, port, from };
+  document.addEventListener("mousemove", onConnectMove);
+  document.addEventListener("mouseup", onConnectEnd);
+}
+
+function onConnectMove(event) {
+  if (!connectState) return;
+  const canvasRect = canvasEl.getBoundingClientRect();
+  const to = {
+    x: event.clientX - canvasRect.left,
+    y: event.clientY - canvasRect.top
+  };
+  drawEdges({ from: connectState.from, to });
+}
+
+function onConnectEnd(event) {
+  if (!connectState) return;
+  const target = event.target;
+  if (target?.dataset?.portDot && target.dataset.kind === "input") {
+    const nodeEl = target.closest(".node");
+    if (nodeEl) {
+      state.edges.push({
+        id: `edge_${Date.now()}`,
+        from: { node: connectState.nodeId, port: connectState.port },
+        to: { node: nodeEl.dataset.node, port: target.dataset.portDot }
+      });
+    }
+  }
+  connectState = null;
+  document.removeEventListener("mousemove", onConnectMove);
+  document.removeEventListener("mouseup", onConnectEnd);
+  renderCanvas();
+}
+
+function setSelection(nodeId) {
+  state.selectedNodeId = nodeId;
+  const node = state.nodes.find((entry) => entry.id === nodeId);
+  if (!node) return;
+  const block = resolveBlock(node.blockRef);
+  flowDetails.innerHTML = `
+    <div class="card-title">${block?.displayName ?? node.blockRef}</div>
+    <div class="card-meta">${node.kind} · ${node.id}</div>
+  `;
+  renderCanvas();
+}
+
+function getCanvasCenter() {
+  const rect = canvasEl.getBoundingClientRect();
+  return {
+    x: (rect.width / 2 - view.x) / view.scale,
+    y: (rect.height / 2 - view.y) / view.scale
+  };
+}
+
+function updateView() {
+  nodesEl.style.transform = `translate(${view.x}px, ${view.y}px) scale(${view.scale})`;
+  edgesEl.style.transform = `translate(${view.x}px, ${view.y}px) scale(${view.scale})`;
+  zoomLevel.textContent = `${Math.round(view.scale * 100)}%`;
+}
+
+canvasEl.addEventListener("mousedown", (event) => {
+  if (event.target.closest(".node")) return;
+  panState = { startX: event.clientX, startY: event.clientY, originX: view.x, originY: view.y };
+  document.addEventListener("mousemove", onPan);
+  document.addEventListener("mouseup", stopPan);
+});
+
+function onPan(event) {
+  if (!panState) return;
+  view.x = panState.originX + (event.clientX - panState.startX);
+  view.y = panState.originY + (event.clientY - panState.startY);
+  updateView();
+  drawEdges();
+}
+
+function stopPan() {
+  panState = null;
+  document.removeEventListener("mousemove", onPan);
+  document.removeEventListener("mouseup", stopPan);
+}
+
+zoomInButton.addEventListener("click", () => {
+  view.scale = Math.min(1.6, view.scale + 0.1);
+  updateView();
+  drawEdges();
+});
+
+zoomOutButton.addEventListener("click", () => {
+  view.scale = Math.max(0.6, view.scale - 0.1);
+  updateView();
+  drawEdges();
+});
+
+fitViewButton.addEventListener("click", () => {
+  layoutNodes();
+  renderCanvas();
+});
+
+autoLayoutButton.addEventListener("click", () => {
+  layoutNodes();
+  renderCanvas();
+});
+
 runButton.addEventListener("click", async () => {
-  if (!selectedFlow) {
+  if (!state.selectedFlow) {
     flowOutput.textContent = "Select a flow to run.";
     return;
   }
   try {
     const input = JSON.parse(flowInput.value || "{}");
-    const res = await fetch(`/api/flows/${selectedFlow.id}/run`, {
+    const res = await fetch(`/api/flows/${state.selectedFlow.id}/run`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ input })
     });
     const data = await res.json();
-    flowOutput.textContent = JSON.stringify(data, null, 2);
+    flowOutput.textContent = JSON.stringify(data.outputs ?? data, null, 2);
+    if (Array.isArray(data.traces)) {
+      tracePanel.innerHTML = data.traces
+        .map(
+          (trace) => `
+            <div class="list-item">
+              <strong>${trace.blockRef}</strong>
+              <small>${trace.status} · ${Math.max(0, (trace.endedAt ?? trace.startedAt) - trace.startedAt)}ms</small>
+            </div>
+          `
+        )
+        .join("");
+    }
   } catch (error) {
     flowOutput.textContent = error.message;
   }
 });
 
+window.addEventListener("resize", () => {
+  drawEdges();
+});
+
 loadStudio();
+updateView();

@@ -23,61 +23,84 @@
       <div class="status" id="status">Connecting…</div>
     </header>
 
-    <main class="layout">
-      <section class="panel project">
-        <h2>Project Overview</h2>
-        <div class="card" id="project-card">
-          <div class="card-title">Loading…</div>
-          <div class="card-meta">No project data yet.</div>
+    <main class="workspace">
+      <aside class="sidebar">
+        <section class="panel compact">
+          <h2>Project</h2>
+          <div class="card" id="project-card">
+            <div class="card-title">Loading…</div>
+            <div class="card-meta">No project data yet.</div>
+          </div>
+          <div class="card metrics">
+            <div>
+              <span class="label">Flows</span>
+              <span class="value" id="flow-count">0</span>
+            </div>
+            <div>
+              <span class="label">Blocks</span>
+              <span class="value" id="block-count">0</span>
+            </div>
+            <div>
+              <span class="label">Runtime</span>
+              <span class="value" id="runtime-mode">—</span>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel compact">
+          <h2>Flows</h2>
+          <div class="list" id="flow-list"></div>
+        </section>
+
+        <section class="panel compact">
+          <h2>Block Library</h2>
+          <div class="list" id="block-list"></div>
+        </section>
+      </aside>
+
+      <section class="canvas-panel">
+        <div class="canvas-toolbar">
+          <div class="toolbar-group">
+            <button class="ghost" id="zoom-out">-</button>
+            <span id="zoom-level">100%</span>
+            <button class="ghost" id="zoom-in">+</button>
+          </div>
+          <div class="toolbar-group">
+            <button class="ghost" id="fit-view">Fit View</button>
+            <button class="ghost" id="auto-layout">Auto Layout</button>
+          </div>
         </div>
-        <div class="card metrics">
-          <div>
-            <span class="label">Flows</span>
-            <span class="value" id="flow-count">0</span>
-          </div>
-          <div>
-            <span class="label">Blocks</span>
-            <span class="value" id="block-count">0</span>
-          </div>
-          <div>
-            <span class="label">Runtime</span>
-            <span class="value" id="runtime-mode">—</span>
-          </div>
-        </div>
-        <div class="card note">
-          <div class="card-title">Environment</div>
-          <div class="card-meta">Local daemon running in interpreted mode.</div>
+        <div class="canvas" id="canvas">
+          <svg class="edges" id="edges"></svg>
+          <div class="nodes" id="nodes"></div>
         </div>
       </section>
 
-      <section class="panel flows">
-        <h2>Flows</h2>
-        <div class="list" id="flow-list"></div>
-      </section>
-
-      <section class="panel inspector">
-        <h2>Flow Inspector</h2>
-        <div class="card" id="flow-details">
-          <div class="card-title">Select a flow</div>
-          <div class="card-meta">Review nodes, contracts, and run a fixture.</div>
-        </div>
-        <div class="card run">
-          <div class="card-title">Run Flow</div>
-          <label>Input JSON</label>
-          <textarea id="flow-input" rows="8">{}</textarea>
-          <button id="run-flow">Run Flow</button>
-          <pre id="flow-output" class="output">Output appears here.</pre>
-        </div>
-        <div class="card timeline">
-          <div class="card-title">Trace Preview</div>
-          <div class="card-meta">Execution traces appear after a run.</div>
-        </div>
-      </section>
-
-      <section class="panel blocks">
-        <h2>Blocks</h2>
-        <div class="list" id="block-list"></div>
-      </section>
+      <aside class="inspector">
+        <section class="panel compact">
+          <h2>Selection</h2>
+          <div class="card" id="flow-details">
+            <div class="card-title">Select a flow</div>
+            <div class="card-meta">Review nodes, contracts, and run a fixture.</div>
+          </div>
+        </section>
+        <section class="panel compact">
+          <h2>Run Flow</h2>
+          <div class="card run">
+            <label>Input JSON</label>
+            <textarea id="flow-input" rows="8">{}</textarea>
+            <button id="run-flow">Run Flow</button>
+            <pre id="flow-output" class="output">Output appears here.</pre>
+          </div>
+        </section>
+        <section class="panel compact">
+          <h2>Trace</h2>
+          <div class="card timeline" id="trace-panel">
+            <div class="card-title">Trace Preview</div>
+            <div class="card-meta">Execution traces appear after a run.</div>
+          </div>
+        </section>
+      </aside>
     </main>
 
     <script src="/app.js" type="module"></script>
