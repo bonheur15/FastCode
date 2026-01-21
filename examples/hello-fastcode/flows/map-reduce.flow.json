@@ -1,0 +1,53 @@
+{
+  "id": "flow_map_reduce",
+  "name": "Map + Reduce",
+  "entry": "node_http_in",
+  "nodes": [
+    {
+      "id": "node_http_in",
+      "kind": "input",
+      "blockRef": "fastcode/http.route@1.0.0",
+      "config": { "method": "POST", "path": "/map-reduce" }
+    },
+    {
+      "id": "node_map",
+      "kind": "process",
+      "blockRef": "fastcode/data.map@1.0.0",
+      "config": {
+        "mapping": {
+          "value": "${value}",
+          "double": "${value}"
+        }
+      }
+    },
+    {
+      "id": "node_reduce",
+      "kind": "process",
+      "blockRef": "fastcode/data.reduce@1.0.0",
+      "config": { "mode": "count" }
+    },
+    {
+      "id": "node_http_out",
+      "kind": "output",
+      "blockRef": "fastcode/http.response@1.0.0",
+      "config": { "status": 200 }
+    }
+  ],
+  "edges": [
+    {
+      "id": "edge_body",
+      "from": { "node": "node_http_in", "port": "body" },
+      "to": { "node": "node_map", "port": "items" }
+    },
+    {
+      "id": "edge_map",
+      "from": { "node": "node_map", "port": "items" },
+      "to": { "node": "node_reduce", "port": "items" }
+    },
+    {
+      "id": "edge_out",
+      "from": { "node": "node_reduce", "port": "result" },
+      "to": { "node": "node_http_out", "port": "body" }
+    }
+  ]
+}

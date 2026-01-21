@@ -7,10 +7,13 @@
       "id": "node_http_in",
       "kind": "input",
       "blockRef": "fastcode/http.route@1.0.0",
-      "config": {
-        "method": "GET",
-        "path": "/hello/:name"
-      }
+      "config": { "method": "GET", "path": "/hello/:name" }
+    },
+    {
+      "id": "node_debug",
+      "kind": "process",
+      "blockRef": "fastcode/debug.log@1.0.0",
+      "config": { "label": "hello-request" }
     },
     {
       "id": "node_transform",
@@ -18,10 +21,8 @@
       "blockRef": "fastcode/data.transform@1.0.0",
       "config": {
         "mapping": {
-          "message": "Hellho, ${name}!",
-          "receivedAt": {
-            "const": "NOW"
-          }
+          "message": "Hello, ${name}!",
+          "receivedAt": { "const": "NOW" }
         }
       }
     },
@@ -29,63 +30,28 @@
       "id": "node_http_out",
       "kind": "output",
       "blockRef": "fastcode/http.response@1.0.0",
-      "config": {
-        "status": 200
-      }
-    },
-    {
-      "id": "node_1769005602555",
-      "kind": "process",
-      "blockRef": "fastcode/data.transform@1.0.0",
-      "config": {}
+      "config": { "status": 200 }
     }
   ],
   "edges": [
     {
       "id": "edge_params",
-      "from": {
-        "node": "node_http_in",
-        "port": "params"
-      },
-      "to": {
-        "node": "node_transform",
-        "port": "input"
-      }
+      "from": { "node": "node_http_in", "port": "params" },
+      "to": { "node": "node_debug", "port": "value" }
+    },
+    {
+      "id": "edge_debug",
+      "from": { "node": "node_debug", "port": "value" },
+      "to": { "node": "node_transform", "port": "input" }
     },
     {
       "id": "edge_body",
-      "from": {
-        "node": "node_transform",
-        "port": "output"
-      },
-      "to": {
-        "node": "node_http_out",
-        "port": "body"
-      }
+      "from": { "node": "node_transform", "port": "output" },
+      "to": { "node": "node_http_out", "port": "body" }
     }
   ],
   "settings": {
     "timeoutMs": 15000,
-    "retries": 0,
-    "layout": {
-      "positions": {
-        "node_http_in": {
-          "x": 80,
-          "y": 80
-        },
-        "node_transform": {
-          "x": 380,
-          "y": 140
-        },
-        "node_http_out": {
-          "x": 780,
-          "y": 220
-        },
-        "node_1769005602555": {
-          "x": 540,
-          "y": 480
-        }
-      }
-    }
+    "retries": 0
   }
 }

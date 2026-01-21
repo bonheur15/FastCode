@@ -1,0 +1,53 @@
+{
+  "id": "flow_loop",
+  "name": "Loop Map",
+  "entry": "node_http_in",
+  "nodes": [
+    {
+      "id": "node_http_in",
+      "kind": "input",
+      "blockRef": "fastcode/http.route@1.0.0",
+      "config": { "method": "POST", "path": "/loop" }
+    },
+    {
+      "id": "node_loop",
+      "kind": "control",
+      "blockRef": "fastcode/control.loop@1.0.0",
+      "config": {}
+    },
+    {
+      "id": "node_transform",
+      "kind": "process",
+      "blockRef": "fastcode/data.transform@1.0.0",
+      "config": {
+        "mapping": {
+          "value": "${value}",
+          "tag": { "const": "looped" }
+        }
+      }
+    },
+    {
+      "id": "node_http_out",
+      "kind": "output",
+      "blockRef": "fastcode/http.response@1.0.0",
+      "config": { "status": 200 }
+    }
+  ],
+  "edges": [
+    {
+      "id": "edge_body",
+      "from": { "node": "node_http_in", "port": "body" },
+      "to": { "node": "node_loop", "port": "items" }
+    },
+    {
+      "id": "edge_action",
+      "from": { "node": "node_loop", "port": "action" },
+      "to": { "node": "node_transform", "port": "input" }
+    },
+    {
+      "id": "edge_out",
+      "from": { "node": "node_loop", "port": "items" },
+      "to": { "node": "node_http_out", "port": "body" }
+    }
+  ]
+}

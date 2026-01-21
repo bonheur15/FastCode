@@ -1,0 +1,37 @@
+{
+  "id": "flow_rate_limit",
+  "name": "Rate Limited Echo",
+  "entry": "node_http_in",
+  "nodes": [
+    {
+      "id": "node_http_in",
+      "kind": "input",
+      "blockRef": "fastcode/http.route@1.0.0",
+      "config": { "method": "POST", "path": "/rate-limit" }
+    },
+    {
+      "id": "node_limit",
+      "kind": "control",
+      "blockRef": "fastcode/control.rateLimit@1.0.0",
+      "config": { "max": 3, "intervalMs": 10000, "key": "demo" }
+    },
+    {
+      "id": "node_http_out",
+      "kind": "output",
+      "blockRef": "fastcode/http.response@1.0.0",
+      "config": { "status": 200 }
+    }
+  ],
+  "edges": [
+    {
+      "id": "edge_body",
+      "from": { "node": "node_http_in", "port": "body" },
+      "to": { "node": "node_limit", "port": "input" }
+    },
+    {
+      "id": "edge_out",
+      "from": { "node": "node_limit", "port": "output" },
+      "to": { "node": "node_http_out", "port": "body" }
+    }
+  ]
+}
