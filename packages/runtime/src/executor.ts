@@ -195,7 +195,9 @@ export async function executeFlow(args: {
       }
       const sourceInput = payload && typeof payload === "object"
         ? (payload as Record<string, unknown>)
-        : (inputs.get(node.id) ?? {});
+        : payload !== undefined
+          ? { value: payload }
+          : (inputs.get(node.id) ?? {});
       const targetInputs = inputs.get(targetNode.id) ?? {};
       targetInputs[targetEdge.to.port] = buildInputForEdge(sourceInput, targetEdge);
       inputs.set(targetNode.id, targetInputs);

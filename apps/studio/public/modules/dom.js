@@ -5,6 +5,7 @@ export const dom = {
   blockList: document.getElementById("block-list"),
   blockSearch: document.getElementById("block-search"),
   blockTooltip: document.getElementById("block-tooltip"),
+  createBlockButton: document.getElementById("create-block"),
   flowDetails: document.getElementById("flow-details"),
   flowInput: document.getElementById("flow-input"),
   flowOutput: document.getElementById("flow-output"),

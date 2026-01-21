@@ -92,6 +92,17 @@ async function handleApi(req: Request, url: URL) {
     return json({ error: "Package install not available in local daemon" }, 501);
   }
 
+  if (req.method === "POST" && url.pathname === "/api/blocks/custom") {
+    const body = await req.json().catch(() => null);
+    if (!body?.id || !body?.displayName) return json({ error: "Missing id/displayName" }, 400);
+    try {
+      const created = await createCustomBlock(body.id, body.displayName);
+      return json(created);
+    } catch (error) {
+      return json({ error: error instanceof Error ? error.message : String(error) }, 500);
+    }
+  }
+
   return json({ error: "Not found" }, 404);
 }
 
@@ -160,6 +171,40 @@ async function registerCustomBlocks() {
     const blockRef = `local/custom.${meta.id}@${meta.version}`;
     registry.register(blockRef, { ...meta, run });
   }
+}
+
+async function createCustomBlock(id: string, displayName: string) {
+  const safeId = id.trim();
+  if (!/^[a-zA-Z][\w-]*$/.test(safeId)) {
+    throw new Error("Invalid block id");
+  }
+  const customDir = join(projectRoot, "blocks/custom");
+  const metaPath = join(customDir, `${safeId}.meta.json`);
+  const blockPath = join(customDir, `${safeId}.block.ts`);
+  const meta = {
+    id: safeId,
+    displayName,
+    version: "0.1.0",
+    kind: "process",
+    purity: "effectful",
+    inputPorts: {
+      input: { type: "object", additionalProperties: true }
+    },
+    outputPorts: {
+      output: { type: "object", additionalProperties: true }
+    },
+    configSchema: {
+      type: "object",
+      properties: {
+        note: { type: "string" }
+      }
+    }
+  };
+  const blockCode = `export async function run({ input, ctx, config }) {\n  return { output: input };\n}\n`;
+  await Bun.write(metaPath, JSON.stringify(meta, null, 2));
+  await Bun.write(blockPath, blockCode);
+  await registerCustomBlocks();
+  return { ok: true, id: safeId };
 }
 
 async function readJson(path: string) {

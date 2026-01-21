@@ -10,6 +10,10 @@ const anyObjectSchema = {
   additionalProperties: true
 };
 
+const anyValueSchema = {
+  type: ["object", "array", "string", "number", "boolean", "null"],
+  additionalProperties: true
+};
 const rateLimitBuckets = new Map<string, { tokens: number; lastRefill: number }>();
 const circuitStates = new Map<string, { failures: number; state: "closed" | "open" | "half-open"; openedAt?: number }>();
 
@@ -575,6 +579,84 @@ const controlLoop: RegisteredBlock = {
   }
 };
 
+const debugLog: RegisteredBlock = {
+  id: "debug.log",
+  displayName: "Console Log",
+  version: "1.0.0",
+  kind: "process",
+  purity: "effectful",
+  category: "Debug",
+  inputPorts: {
+    value: anyValueSchema
+  },
+  outputPorts: {
+    value: anyValueSchema
+  },
+  configSchema: {
+    type: "object",
+    properties: {
+      label: { type: "string" }
+    }
+  },
+  run: async ({ input, ctx, config }) => {
+    const label = config?.label ? String(config.label) : "log";
+    ctx.logger?.info?.(`[${label}]`, { value: input.value });
+    return { value: input.value };
+  }
+};
+
+const debugConstant: RegisteredBlock = {
+  id: "debug.constant",
+  displayName: "Constant",
+  version: "1.0.0",
+  kind: "process",
+  purity: "pure",
+  category: "Debug",
+  inputPorts: {},
+  outputPorts: {
+    value: anyValueSchema
+  },
+  configSchema: {
+    type: "object",
+    properties: {
+      value: anyValueSchema
+    }
+  },
+  run: async ({ config }) => {
+    return { value: config?.value ?? 1 };
+  }
+};
+
+const customFunction: RegisteredBlock = {
+  id: "custom.function",
+  displayName: "Custom Function",
+  version: "1.0.0",
+  kind: "process",
+  purity: "effectful",
+  category: "Custom",
+  inputPorts: {
+    input: anyValueSchema,
+    ctx: { $ref: coreSchemaIds.ctx }
+  },
+  outputPorts: {
+    output: anyValueSchema
+  },
+  configSchema: {
+    type: "object",
+    properties: {
+      code: { type: "string" }
+    },
+    required: ["code"]
+  },
+  run: async ({ input, ctx, config }) => {
+    const code = String(config?.code ?? "");
+    if (!code) return { output: input.input };
+    const fn = new Function("input", "ctx", "config", code);
+    const result = await fn(input.input, ctx, config);
+    return { output: result };
+  }
+};
+
 export const builtInBlocks: Array<{ blockRef: string; block: RegisteredBlock }> = [
   { blockRef: "fastcode/http.route@1.0.0", block: httpRoute },
   { blockRef: "fastcode/http.response@1.0.0", block: httpResponse },
@@ -591,5 +673,8 @@ export const builtInBlocks: Array<{ blockRef: string; block: RegisteredBlock }> 
   { blockRef: "fastcode/control.loop@1.0.0", block: controlLoop },
   { blockRef: "fastcode/data.map@1.0.0", block: dataMap },
   { blockRef: "fastcode/data.reduce@1.0.0", block: dataReduce },
-  { blockRef: "fastcode/data.loop@1.0.0", block: dataLoop }
+  { blockRef: "fastcode/data.loop@1.0.0", block: dataLoop },
+  { blockRef: "fastcode/debug.log@1.0.0", block: debugLog },
+  { blockRef: "fastcode/debug.constant@1.0.0", block: debugConstant },
+  { blockRef: "fastcode/custom.function@1.0.0", block: customFunction }
 ];

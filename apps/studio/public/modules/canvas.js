@@ -57,13 +57,16 @@ export function createCanvas(state, view, dom, history, renderConfigForm, resetC
       nodeEl.style.left = `${position.x}px`;
       nodeEl.style.top = `${position.y}px`;
       nodeEl.dataset.node = node.id;
-      const loopBadge = block?.id === "control.loop" ? "<span class=\"node-badge\">loop</span>" : "";
+      const badges = [];
+      if (block?.id === "control.loop") badges.push("loop");
+      if (block?.id === "data.map") badges.push("map");
+      const badgeHtml = badges.length ? badges.map((b) => `<span class=\"node-badge\">${b}</span>`).join("") : "";
       nodeEl.innerHTML = `
         <div class="node-header">
           <div class="node-title">${block?.displayName ?? node.blockRef}</div>
           <div class="node-kind">${node.kind}</div>
         </div>
-        <div class="node-badges">${loopBadge}</div>
+        <div class="node-badges">${badgeHtml}</div>
         <div class="ports">
           ${renderPorts(block?.inputPorts ?? {}, "input")}
           ${renderPorts(block?.outputPorts ?? {}, "output")}
@@ -276,10 +279,15 @@ export function createCanvas(state, view, dom, history, renderConfigForm, resetC
     const node = state.nodes.find((entry) => entry.id === nodeId);
     if (!node) return;
     const block = resolveBlock(node.blockRef);
+    const info = block?.id === "control.loop"
+      ? "Loop: iterates items through the action target."
+      : block?.id === "data.map"
+        ? "Map: applies mapping per item and returns new array."
+        : null;
     dom.flowDetails.innerHTML = `
       <div class="card-title">${block?.displayName ?? node.blockRef}</div>
       <div class="card-meta">${node.kind} · ${node.id}</div>
-      ${block?.id === "control.loop" ? `<div class="card-meta">Loop: iterates items through the action target.</div>` : ""}
+      ${info ? `<div class="card-meta">${info}</div>` : ""}
     `;
     renderConfigForm(node, block, dom, state, history);
     renderCanvas();

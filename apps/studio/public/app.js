@@ -5,6 +5,7 @@ import { renderConfigForm, resetConfigPanel } from "./modules/inspector.js";
 import { createHistory } from "./modules/history.js";
 import { createCanvas } from "./modules/canvas.js";
 import { initBlockLibrary } from "./modules/block-library.js";
+import { initCustomBlocks } from "./modules/custom-blocks.js";
 
 const history = {};
 const resolveBlock = (blockRef) => {
@@ -223,5 +224,14 @@ function bindEvents() {
 }
 
 bindEvents();
+initCustomBlocks(dom, state, refreshBlocks);
 loadStudio();
 canvas.updateView();
+
+async function refreshBlocks() {
+  const blocks = await fetchJson("/api/blocks");
+  state.blocks = blocks;
+  state.filteredBlocks = blocks;
+  dom.blockCount.textContent = blocks.length;
+  blockLibrary.renderBlockLibrary();
+}
