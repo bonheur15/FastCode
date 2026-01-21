@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>FastCode Studio</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <div class="backdrop">
+      <div class="orb orb-one"></div>
+      <div class="orb orb-two"></div>
+      <div class="grid"></div>
+    </div>
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark">FC</span>
+        <div>
+          <h1>FastCode Studio</h1>
+          <p>Visual, type-safe backend flows. Built for real devs.</p>
+        </div>
+      </div>
+      <div class="status" id="status">Connecting…</div>
+    </header>
+
+    <main class="layout">
+      <section class="panel project">
+        <h2>Project</h2>
+        <div class="card" id="project-card">
+          <div class="card-title">Loading…</div>
+          <div class="card-meta">No project data yet.</div>
+        </div>
+        <div class="card metrics">
+          <div>
+            <span class="label">Flows</span>
+            <span class="value" id="flow-count">0</span>
+          </div>
+          <div>
+            <span class="label">Blocks</span>
+            <span class="value" id="block-count">0</span>
+          </div>
+          <div>
+            <span class="label">Mode</span>
+            <span class="value" id="runtime-mode">—</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel flows">
+        <h2>Flows</h2>
+        <div class="list" id="flow-list"></div>
+      </section>
+
+      <section class="panel inspector">
+        <h2>Flow Inspector</h2>
+        <div class="card" id="flow-details">
+          <div class="card-title">Select a flow</div>
+          <div class="card-meta">Inspect nodes, ports, and run fixtures.</div>
+        </div>
+        <div class="card run">
+          <div class="card-title">Run Flow</div>
+          <label>Input JSON</label>
+          <textarea id="flow-input" rows="8">{}</textarea>
+          <button id="run-flow">Run</button>
+          <pre id="flow-output" class="output">Output appears here.</pre>
+        </div>
+      </section>
+
+      <section class="panel blocks">
+        <h2>Blocks</h2>
+        <div class="list" id="block-list"></div>
+      </section>
+    </main>
+
+    <script src="/app.js" type="module"></script>
+  </body>
+</html>

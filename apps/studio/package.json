@@ -1,0 +1,6 @@
+{
+  "name": "@fastcode/studio",
+  "private": true,
+  "type": "module",
+  "main": "public/index.html"
+}
