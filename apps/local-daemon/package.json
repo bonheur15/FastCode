@@ -1,0 +1,9 @@
+{
+  "name": "@fastcode/local-daemon",
+  "private": true,
+  "type": "module",
+  "main": "src/index.ts",
+  "dependencies": {
+    "@fastcode/runtime": "workspace:*"
+  }
+}

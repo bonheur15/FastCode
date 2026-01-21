@@ -4,5 +4,8 @@
   "type": "module",
   "bin": {
     "fastcode": "src/index.ts"
+  },
+  "dependencies": {
+    "@fastcode/runtime": "workspace:*"
   }
 }
