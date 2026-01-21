@@ -15,7 +15,7 @@
       "blockRef": "fastcode/data.transform@1.0.0",
       "config": {
         "mapping": {
-          "message": "Hello, ${params.name}!",
+          "message": "Hello, ${name}!",
           "receivedAt": { "const": "NOW" }
         }
       }
