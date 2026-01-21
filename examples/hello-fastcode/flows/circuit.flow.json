@@ -1,0 +1,48 @@
+{
+  "id": "flow_circuit",
+  "name": "Circuit Breaker",
+  "entry": "node_http_in",
+  "nodes": [
+    {
+      "id": "node_http_in",
+      "kind": "input",
+      "blockRef": "fastcode/http.route@1.0.0",
+      "config": { "method": "POST", "path": "/circuit" }
+    },
+    {
+      "id": "node_circuit",
+      "kind": "control",
+      "blockRef": "fastcode/control.circuit@1.0.0",
+      "config": { "failureThreshold": 2, "resetTimeoutMs": 8000, "key": "demo-circuit" }
+    },
+    {
+      "id": "node_function",
+      "kind": "process",
+      "blockRef": "fastcode/custom.function@1.0.0",
+      "config": { "code": "if (Math.random() < 0.7) throw new Error('circuit-flaky'); return { ok: true, input };" }
+    },
+    {
+      "id": "node_http_out",
+      "kind": "output",
+      "blockRef": "fastcode/http.response@1.0.0",
+      "config": { "status": 200 }
+    }
+  ],
+  "edges": [
+    {
+      "id": "edge_body",
+      "from": { "node": "node_http_in", "port": "body" },
+      "to": { "node": "node_circuit", "port": "input" }
+    },
+    {
+      "id": "edge_action",
+      "from": { "node": "node_circuit", "port": "action" },
+      "to": { "node": "node_function", "port": "input" }
+    },
+    {
+      "id": "edge_out",
+      "from": { "node": "node_circuit", "port": "output" },
+      "to": { "node": "node_http_out", "port": "body" }
+    }
+  ]
+}

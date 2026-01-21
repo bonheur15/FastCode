@@ -1,0 +1,32 @@
+{
+  "id": "flow_constant",
+  "name": "Constant Output",
+  "entry": "node_http_in",
+  "nodes": [
+    {
+      "id": "node_http_in",
+      "kind": "input",
+      "blockRef": "fastcode/http.route@1.0.0",
+      "config": { "method": "GET", "path": "/constant" }
+    },
+    {
+      "id": "node_constant",
+      "kind": "process",
+      "blockRef": "fastcode/debug.constant@1.0.0",
+      "config": { "value": { "message": "Hello from constant" } }
+    },
+    {
+      "id": "node_http_out",
+      "kind": "output",
+      "blockRef": "fastcode/http.response@1.0.0",
+      "config": { "status": 200 }
+    }
+  ],
+  "edges": [
+    {
+      "id": "edge_const",
+      "from": { "node": "node_constant", "port": "value" },
+      "to": { "node": "node_http_out", "port": "body" }
+    }
+  ]
+}
