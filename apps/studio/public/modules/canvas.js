@@ -57,11 +57,13 @@ export function createCanvas(state, view, dom, history, renderConfigForm, resetC
       nodeEl.style.left = `${position.x}px`;
       nodeEl.style.top = `${position.y}px`;
       nodeEl.dataset.node = node.id;
+      const loopBadge = block?.id === "control.loop" ? "<span class=\"node-badge\">loop</span>" : "";
       nodeEl.innerHTML = `
         <div class="node-header">
           <div class="node-title">${block?.displayName ?? node.blockRef}</div>
           <div class="node-kind">${node.kind}</div>
         </div>
+        <div class="node-badges">${loopBadge}</div>
         <div class="ports">
           ${renderPorts(block?.inputPorts ?? {}, "input")}
           ${renderPorts(block?.outputPorts ?? {}, "output")}
@@ -277,6 +279,7 @@ export function createCanvas(state, view, dom, history, renderConfigForm, resetC
     dom.flowDetails.innerHTML = `
       <div class="card-title">${block?.displayName ?? node.blockRef}</div>
       <div class="card-meta">${node.kind} · ${node.id}</div>
+      ${block?.id === "control.loop" ? `<div class="card-meta">Loop: iterates items through the action target.</div>` : ""}
     `;
     renderConfigForm(node, block, dom, state, history);
     renderCanvas();
