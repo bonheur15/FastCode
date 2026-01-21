@@ -206,11 +206,11 @@ function bindEvents() {
     history.restoreState(next);
   });
 
-  dom.duplicateButton.addEventListener("click", () => {
+  dom.duplicateButton?.addEventListener("click", () => {
     canvas.duplicateSelection();
   });
 
-  dom.deleteButton.addEventListener("click", () => {
+  dom.deleteButton?.addEventListener("click", () => {
     canvas.deleteSelection();
   });
 

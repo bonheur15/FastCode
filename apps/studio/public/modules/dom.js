@@ -27,8 +27,6 @@ export const dom = {
   saveStatus: document.getElementById("save-status"),
   undoButton: document.getElementById("undo-action"),
   redoButton: document.getElementById("redo-action"),
-  duplicateButton: document.getElementById("duplicate-node"),
-  deleteButton: document.getElementById("delete-selection"),
   toggleLeftButton: document.getElementById("toggle-left"),
   toggleRightButton: document.getElementById("toggle-right"),
   sidebarEl: document.getElementById("sidebar"),
