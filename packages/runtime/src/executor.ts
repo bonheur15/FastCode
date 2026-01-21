@@ -12,9 +12,15 @@ import { BlockRegistry } from "./registry";
 
 const CTX_PORTS = new Set(["ctx", "context"]);
 
-function isReady(node: FlowNode, block: RegisteredBlock, inputs: Map<string, Record<string, unknown>>, ctx: RuntimeContext) {
+function isReady(
+  node: FlowNode,
+  block: RegisteredBlock,
+  inputs: Map<string, Record<string, unknown>>,
+  ctx: RuntimeContext,
+  requiredPorts: Set<string>
+) {
   const current = inputs.get(node.id) ?? {};
-  for (const port of Object.keys(block.inputPorts)) {
+  for (const port of requiredPorts) {
     if (CTX_PORTS.has(port)) {
       continue;
     }
@@ -56,10 +62,14 @@ export async function executeFlow(args: {
   }
 
   const edgesByFrom = new Map<string, typeof args.flow.edges>();
+  const requiredPortsByNode = new Map<string, Set<string>>();
   for (const edge of args.flow.edges) {
     const list = edgesByFrom.get(edge.from.node) ?? [];
     list.push(edge);
     edgesByFrom.set(edge.from.node, list);
+    const portSet = requiredPortsByNode.get(edge.to.node) ?? new Set<string>();
+    portSet.add(edge.to.port);
+    requiredPortsByNode.set(edge.to.node, portSet);
   }
 
   const executed = new Set<string>();
@@ -67,7 +77,8 @@ export async function executeFlow(args: {
     const readyNodes = nodes.filter((node) => {
       if (executed.has(node.id)) return false;
       const block = args.registry.get(node.blockRef);
-      return isReady(node, block, inputs, ctx);
+      const requiredPorts = requiredPortsByNode.get(node.id) ?? new Set<string>();
+      return isReady(node, block, inputs, ctx, requiredPorts);
     });
 
     if (!readyNodes.length) {

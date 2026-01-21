@@ -48,8 +48,12 @@ async function handleApi(req: Request, url: URL) {
     const body = await req.json().catch(() => ({}));
     const flow = await loadFlow(flowId);
     if (!flow) return json({ error: "Flow not found" }, 404);
-    const result = await executeFlow({ flow, registry, input: body.input ?? {}, ctx: body.ctx });
-    return json(result);
+    try {
+      const result = await executeFlow({ flow, registry, input: body.input ?? {}, ctx: body.ctx });
+      return json(result);
+    } catch (error) {
+      return json({ error: error instanceof Error ? error.message : String(error) }, 500);
+    }
   }
 
   if (req.method === "POST" && url.pathname === "/api/codegen") {
