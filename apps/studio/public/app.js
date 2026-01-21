@@ -46,14 +46,28 @@ async function loadStudio() {
     blockLibrary.renderBlockLibrary();
 
     setStatus("Online");
+    startStatusHeartbeat();
   } catch (error) {
     setStatus("Offline");
     dom.projectCard.innerHTML = `<div class="card-title">No connection</div><div class="card-meta">${error.message}</div>`;
+    startStatusHeartbeat();
   }
 }
 
 function setStatus(label) {
   dom.statusEl.textContent = label;
+}
+
+function startStatusHeartbeat() {
+  if (state.statusInterval) return;
+  state.statusInterval = setInterval(async () => {
+    try {
+      await fetch("/api/project", { cache: "no-store" });
+      setStatus("Online");
+    } catch {
+      setStatus("Offline");
+    }
+  }, 3000);
 }
 
 function renderFlowList() {

@@ -10,7 +10,8 @@ export const state = {
   selectedNodeId: null,
   selectedNodeIds: new Set(),
   selectedEdgeId: null,
-  dirty: false
+  dirty: false,
+  statusInterval: null
 };
 
 export const view = {
