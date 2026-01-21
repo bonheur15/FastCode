@@ -10,6 +10,7 @@ export const dom = {
   flowOutput: document.getElementById("flow-output"),
   tracePanel: document.getElementById("trace-panel"),
   configPanel: document.getElementById("config-panel"),
+  formatInputButton: document.getElementById("format-input"),
   nodesEl: document.getElementById("nodes"),
   edgesEl: document.getElementById("edges"),
   canvasEl: document.getElementById("canvas"),

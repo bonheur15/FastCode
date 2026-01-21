@@ -1,6 +1,6 @@
 import { dom } from "./modules/dom.js";
 import { state, view } from "./modules/store.js";
-import { fetchJson, getSchemaLabel, snapValue } from "./modules/utils.js";
+import { fetchJson, getSchemaLabel, snapValue, formatJson } from "./modules/utils.js";
 import { renderConfigForm, resetConfigPanel } from "./modules/inspector.js";
 import { createHistory } from "./modules/history.js";
 import { createCanvas } from "./modules/canvas.js";
@@ -143,6 +143,8 @@ function bindEvents() {
               <div class="list-item">
                 <strong>${trace.blockRef}</strong>
                 <small>${trace.status} · ${Math.max(0, (trace.endedAt ?? trace.startedAt) - trace.startedAt)}ms</small>
+                ${trace.outputPreview?.attempts ? `<small>attempts: ${trace.outputPreview.attempts}</small>` : ""}
+                ${trace.outputPreview?.state ? `<small>state: ${trace.outputPreview.state}</small>` : ""}
               </div>
             `
           )
@@ -151,6 +153,10 @@ function bindEvents() {
     } catch (error) {
       dom.flowOutput.textContent = error.message;
     }
+  });
+
+  dom.formatInputButton.addEventListener("click", () => {
+    dom.flowInput.value = formatJson(dom.flowInput.value);
   });
 
   dom.saveFlowButton.addEventListener("click", async () => {

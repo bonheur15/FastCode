@@ -1,4 +1,4 @@
-import { parseFieldValue } from "./utils.js";
+import { parseFieldValue, formatJson } from "./utils.js";
 
 export function renderConfigForm(node, block, dom, state, history) {
   if (!dom.configPanel) return;
@@ -26,6 +26,15 @@ export function renderConfigForm(node, block, dom, state, history) {
       node.config = { ...(node.config ?? {}), [key]: value };
       history.setDirty(true);
       history.pushHistory();
+    });
+  });
+  dom.configPanel.querySelectorAll(".format-json").forEach((button) => {
+    button.addEventListener("click", () => {
+      const key = button.dataset.configKey;
+      const textarea = dom.configPanel.querySelector(`[data-config-key="${key}"]`);
+      if (!textarea) return;
+      textarea.value = formatJson(textarea.value);
+      textarea.dispatchEvent(new Event("change", { bubbles: true }));
     });
   });
 }
@@ -65,6 +74,7 @@ function renderField(node, key, schema) {
       <div class="field">
         <label>${key}</label>
         <textarea class="code-area" rows="10" data-config-key="${key}" data-config-type="object">${value ? JSON.stringify(value, null, 2) : "{}"}</textarea>
+        <button class="ghost format-json" data-config-key="${key}">Format JSON</button>
       </div>
     `;
   }

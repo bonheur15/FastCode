@@ -12,7 +12,7 @@ import { BlockRegistry } from "./registry";
 
 const CTX_PORTS = new Set(["ctx", "context"]);
 const ACTION_PORT = "action";
-const CONTROL_ACTION_BLOCKS = new Set(["control.retry", "control.circuit", "control.rateLimit"]);
+const CONTROL_ACTION_BLOCKS = new Set(["control.retry", "control.circuit", "control.rateLimit", "control.loop"]);
 
 function isReady(
   node: FlowNode,
@@ -182,7 +182,7 @@ export async function executeFlow(args: {
   }
 
   function createAction(node: FlowNode) {
-    return async () => {
+    return async (payload?: unknown) => {
       const portMap = edgesByFromPort.get(node.id);
       const actionEdges = portMap?.get(ACTION_PORT) ?? [];
       if (!actionEdges.length) {
@@ -193,7 +193,9 @@ export async function executeFlow(args: {
       if (!targetNode) {
         throw new Error(`Missing action target for ${node.id}`);
       }
-      const sourceInput = inputs.get(node.id) ?? {};
+      const sourceInput = payload && typeof payload === "object"
+        ? (payload as Record<string, unknown>)
+        : (inputs.get(node.id) ?? {});
       const targetInputs = inputs.get(targetNode.id) ?? {};
       targetInputs[targetEdge.to.port] = buildInputForEdge(sourceInput, targetEdge);
       inputs.set(targetNode.id, targetInputs);

@@ -34,3 +34,11 @@ export function parseFieldValue(value, type) {
 export function snapValue(value) {
   return Math.round(value / GRID_SIZE) * GRID_SIZE;
 }
+
+export function formatJson(value) {
+  try {
+    return JSON.stringify(JSON.parse(value), null, 2);
+  } catch {
+    return value;
+  }
+}

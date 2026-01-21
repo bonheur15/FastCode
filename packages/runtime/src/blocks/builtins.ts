@@ -327,7 +327,8 @@ const controlRateLimit: RegisteredBlock = {
     rateLimitBuckets.set(key, bucket);
     const action = input.action;
     if (typeof action === "function") {
-      const result = await action();
+      const payload = input.input ?? input.payload ?? input;
+      const result = await action(payload);
       return { output: result, remaining: bucket.tokens };
     }
     return { output: input.input ?? input, remaining: bucket.tokens };
@@ -365,10 +366,11 @@ const controlRetry: RegisteredBlock = {
     if (typeof action !== "function") {
       return { output: input.input ?? input, attempts: 0 };
     }
+    const payload = input.input ?? input.payload ?? input;
     let attempt = 0;
     while (attempt <= retries) {
       try {
-        const result = await action();
+        const result = await action(payload);
         return { output: result, attempts: attempt + 1 };
       } catch (error) {
         if (attempt === retries) throw error;
@@ -423,8 +425,9 @@ const controlCircuit: RegisteredBlock = {
     if (typeof action !== "function") {
       return { output: input.input ?? input, state: circuit.state };
     }
+    const payload = input.input ?? input.payload ?? input;
     try {
-      const result = await action();
+      const result = await action(payload);
       circuit.failures = 0;
       circuit.state = "closed";
       circuitStates.set(key, circuit);
@@ -461,7 +464,7 @@ const dataMap: RegisteredBlock = {
       mapping: { type: "object", additionalProperties: true }
     }
   },
-  run: async ({ input, config, ctx }) => {
+  run: async ({ input, config }) => {
     const items = Array.isArray(input.items) ? input.items : [];
     const mapping = (config?.mapping ?? {}) as Record<string, unknown>;
     const normalized: Record<string, { const: unknown } | string | { template: string }> = {};
@@ -543,6 +546,35 @@ const dataLoop: RegisteredBlock = {
   }
 };
 
+const controlLoop: RegisteredBlock = {
+  id: "control.loop",
+  displayName: "Loop / Map",
+  version: "1.0.0",
+  kind: "control",
+  purity: "effectful",
+  category: "Control",
+  inputPorts: {
+    items: { type: "array" },
+    action: anyObjectSchema
+  },
+  outputPorts: {
+    items: { type: "array" },
+    count: { type: "number" }
+  },
+  run: async ({ input }) => {
+    const items = Array.isArray(input.items) ? input.items : [];
+    const action = input.action;
+    if (typeof action !== "function") {
+      return { items, count: items.length };
+    }
+    const results = [];
+    for (const item of items) {
+      results.push(await action(item));
+    }
+    return { items: results, count: results.length };
+  }
+};
+
 export const builtInBlocks: Array<{ blockRef: string; block: RegisteredBlock }> = [
   { blockRef: "fastcode/http.route@1.0.0", block: httpRoute },
   { blockRef: "fastcode/http.response@1.0.0", block: httpResponse },
@@ -556,6 +588,7 @@ export const builtInBlocks: Array<{ blockRef: string; block: RegisteredBlock }> 
   { blockRef: "fastcode/control.rateLimit@1.0.0", block: controlRateLimit },
   { blockRef: "fastcode/control.retry@1.0.0", block: controlRetry },
   { blockRef: "fastcode/control.circuit@1.0.0", block: controlCircuit },
+  { blockRef: "fastcode/control.loop@1.0.0", block: controlLoop },
   { blockRef: "fastcode/data.map@1.0.0", block: dataMap },
   { blockRef: "fastcode/data.reduce@1.0.0", block: dataReduce },
   { blockRef: "fastcode/data.loop@1.0.0", block: dataLoop }
