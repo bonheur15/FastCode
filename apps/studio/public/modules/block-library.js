@@ -60,7 +60,7 @@ export function initBlockLibrary(state, dom, canvas, history, getSchemaLabel, sn
       )
       .join("");
     return `
-      <div class="category">
+      <div class="category collapsed">
         <div class="category-header">
           <span>${category}</span>
           <span>${blocks.length}</span>
