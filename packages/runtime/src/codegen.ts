@@ -152,7 +152,7 @@ const server = createServer(async (req, res) => {
   const body = await readBody(req);
   const input = { params, query, body, headers: req.headers };
   try {
-    const result = await executeFlow({ flow, registry, input, ctx: { requestId: `req_${Date.now()}` } });
+    const result = await executeFlow({ flow, registry, input, ctx: { requestId: \`req_\${Date.now()}\` } });
     const outputNodeId = Object.keys(result.outputs)[0];
     const response = outputNodeId ? result.outputs[outputNodeId]?.response : null;
     if (!response) {
@@ -170,7 +170,7 @@ const server = createServer(async (req, res) => {
 
 const port = Number(process.env.PORT || 3000);
 server.listen(port, () => {
-  console.log(`FastCode server running on :${port}`);
+  console.log(\`FastCode server running on :\${port}\`);
 });
 `;
 }
