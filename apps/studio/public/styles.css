@@ -202,6 +202,17 @@ body {
   cursor: pointer;
 }
 
+.dirty {
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.dirty.unsaved {
+  color: var(--accent);
+}
+
 .canvas {
   position: relative;
   flex: 1;

@@ -15,6 +15,8 @@ const zoomOutButton = document.getElementById("zoom-out");
 const zoomLevel = document.getElementById("zoom-level");
 const fitViewButton = document.getElementById("fit-view");
 const autoLayoutButton = document.getElementById("auto-layout");
+const saveFlowButton = document.getElementById("save-flow");
+const saveStatus = document.getElementById("save-status");
 
 const flowCount = document.getElementById("flow-count");
 const blockCount = document.getElementById("block-count");
@@ -28,7 +30,8 @@ const state = {
   nodes: [],
   edges: [],
   positions: new Map(),
-  selectedNodeId: null
+  selectedNodeId: null,
+  dirty: false
 };
 
 const view = {
@@ -131,6 +134,7 @@ function renderBlockLibrary() {
       state.positions.set(newNode.id, { x: position.x, y: position.y });
       renderCanvas();
       setSelection(newNode.id);
+      setDirty(true);
     });
   });
 }
@@ -142,12 +146,28 @@ async function loadFlow(flowId) {
   state.edges = flow.edges.map((edge) => ({ ...edge }));
   state.positions = new Map();
   state.selectedNodeId = null;
-  layoutNodes();
+  loadLayout(flow);
   renderCanvas();
+  setDirty(false);
   flowDetails.innerHTML = `
     <div class="card-title">${flow.name}</div>
     <div class="card-meta">${flow.nodes.length} nodes · ${flow.edges.length} edges</div>
   `;
+}
+
+function loadLayout(flow) {
+  const layout = flow.settings?.layout?.positions ?? null;
+  if (layout && typeof layout === "object") {
+    for (const [nodeId, position] of Object.entries(layout)) {
+      if (position && typeof position === "object") {
+        state.positions.set(nodeId, { x: Number(position.x ?? 80), y: Number(position.y ?? 80) });
+      }
+    }
+  }
+  if (!state.positions.size) {
+    layoutNodes();
+  }
+  updateView();
 }
 
 function layoutNodes() {
@@ -283,6 +303,7 @@ function onDrag(event) {
     x: dragState.origin.x + dx,
     y: dragState.origin.y + dy
   });
+  setDirty(true);
   renderCanvas();
 }
 
@@ -323,6 +344,7 @@ function onConnectEnd(event) {
         from: { node: connectState.nodeId, port: connectState.port },
         to: { node: nodeEl.dataset.node, port: target.dataset.portDot }
       });
+      setDirty(true);
     }
   }
   connectState = null;
@@ -398,6 +420,23 @@ fitViewButton.addEventListener("click", () => {
 autoLayoutButton.addEventListener("click", () => {
   layoutNodes();
   renderCanvas();
+  setDirty(true);
+});
+
+saveFlowButton.addEventListener("click", async () => {
+  if (!state.selectedFlow) return;
+  const payload = serializeFlow();
+  try {
+    await fetch(`/api/flows/${state.selectedFlow.id}`, {
+      method: "PUT",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+    setDirty(false);
+  } catch (_error) {
+    saveStatus.textContent = "Save failed";
+    saveStatus.classList.add("unsaved");
+  }
 });
 
 runButton.addEventListener("click", async () => {
@@ -443,3 +482,25 @@ window.addEventListener("resize", () => {
 
 loadStudio();
 updateView();
+
+function serializeFlow() {
+  const positions = {};
+  for (const [nodeId, position] of state.positions.entries()) {
+    positions[nodeId] = { x: position.x, y: position.y };
+  }
+  return {
+    ...state.selectedFlow,
+    nodes: state.nodes,
+    edges: state.edges,
+    settings: {
+      ...(state.selectedFlow.settings ?? {}),
+      layout: { positions }
+    }
+  };
+}
+
+function setDirty(isDirty) {
+  state.dirty = isDirty;
+  saveStatus.textContent = isDirty ? "Unsaved" : "Saved";
+  saveStatus.classList.toggle("unsaved", isDirty);
+}

@@ -43,6 +43,16 @@ async function handleApi(req: Request, url: URL) {
     return flow ? json(flow) : json({ error: "Flow not found" }, 404);
   }
 
+  if (req.method === "PUT" && url.pathname.startsWith("/api/flows/")) {
+    const flowId = url.pathname.split("/").pop() ?? "";
+    const body = await req.json().catch(() => null);
+    if (!body) return json({ error: "Invalid JSON payload" }, 400);
+    const filePath = await resolveFlowFile(flowId);
+    if (!filePath) return json({ error: "Flow not found" }, 404);
+    await Bun.write(filePath, JSON.stringify(body, null, 2));
+    return json({ ok: true });
+  }
+
   if (req.method === "POST" && url.pathname.startsWith("/api/flows/") && url.pathname.endsWith("/run")) {
     const flowId = url.pathname.split("/")[3];
     const body = await req.json().catch(() => ({}));
@@ -113,6 +123,19 @@ async function loadFlow(flowId: string) {
     const flow = JSON.parse(raw) as FlowDefinition;
     if (flow.id === flowId || file === flowId || file === `${flowId}.flow.json`) {
       return flow;
+    }
+  }
+  return null;
+}
+
+async function resolveFlowFile(flowId: string) {
+  const flowsDir = join(projectRoot, "flows");
+  const files = (await readdir(flowsDir)).filter((file) => file.endsWith(".flow.json"));
+  for (const file of files) {
+    const raw = await readFile(join(flowsDir, file), "utf-8");
+    const flow = JSON.parse(raw) as FlowDefinition;
+    if (flow.id === flowId || file === flowId || file === `${flowId}.flow.json`) {
+      return join(flowsDir, file);
     }
   }
   return null;
