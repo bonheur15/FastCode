@@ -22,6 +22,8 @@ const saveFlowButton = document.getElementById("save-flow");
 const saveStatus = document.getElementById("save-status");
 const undoButton = document.getElementById("undo-action");
 const redoButton = document.getElementById("redo-action");
+const duplicateButton = document.getElementById("duplicate-node");
+const deleteButton = document.getElementById("delete-selection");
 
 const flowCount = document.getElementById("flow-count");
 const blockCount = document.getElementById("block-count");
@@ -37,6 +39,7 @@ const state = {
   positions: new Map(),
   selectedNodeId: null,
   selectedNodeIds: new Set(),
+  selectedEdgeId: null,
   dirty: false
 };
 
@@ -161,6 +164,7 @@ async function loadFlow(flowId) {
   state.positions = new Map();
   state.selectedNodeId = null;
   state.selectedNodeIds = new Set();
+  state.selectedEdgeId = null;
   loadLayout(flow);
   renderCanvas();
   setDirty(false);
@@ -316,22 +320,32 @@ function drawEdges(preview) {
     const from = findPortPosition(edge.from.node, edge.from.port, "output", canvasRect);
     const to = findPortPosition(edge.to.node, edge.to.port, "input", canvasRect);
     if (!from || !to) continue;
-    edgesEl.appendChild(renderEdgePath(from, to));
+    const path = renderEdgePath(from, to, false, null, edge.id === state.selectedEdgeId);
+    path.dataset.edge = edge.id;
+    path.addEventListener("click", (event) => {
+      event.stopPropagation();
+      state.selectedEdgeId = edge.id;
+      state.selectedNodeIds.clear();
+      state.selectedNodeId = null;
+      renderCanvas();
+    });
+    edgesEl.appendChild(path);
   }
   if (preview) {
     edgesEl.appendChild(renderEdgePath(preview.from, preview.to, true, preview.color));
   }
 }
 
-function renderEdgePath(from, to, preview = false, color) {
+function renderEdgePath(from, to, preview = false, color, selected = false) {
   const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
   const dx = Math.max(80, Math.abs(to.x - from.x) * 0.5);
   const d = `M ${from.x} ${from.y} C ${from.x + dx} ${from.y}, ${to.x - dx} ${to.y}, ${to.x} ${to.y}`;
   path.setAttribute("d", d);
   path.setAttribute("fill", "none");
-  path.setAttribute("stroke", color ?? (preview ? "#21506d" : "#2b2b2b"));
-  path.setAttribute("stroke-width", preview ? "2.5" : "2");
+  path.setAttribute("stroke", selected ? "#21506d" : color ?? (preview ? "#21506d" : "#2b2b2b"));
+  path.setAttribute("stroke-width", selected ? "2.8" : preview ? "2.5" : "2");
   path.setAttribute("stroke-opacity", preview ? "0.6" : "0.4");
+  path.style.pointerEvents = "stroke";
   return path;
 }
 
@@ -470,6 +484,7 @@ function setSelection(nodeId, event) {
     state.selectedNodeIds.add(nodeId);
   }
   state.selectedNodeId = nodeId;
+  state.selectedEdgeId = null;
   const node = state.nodes.find((entry) => entry.id === nodeId);
   if (!node) return;
   const block = resolveBlock(node.blockRef);
@@ -684,6 +699,7 @@ canvasEl.addEventListener("mousedown", (event) => {
   }
   state.selectedNodeIds.clear();
   state.selectedNodeId = null;
+  state.selectedEdgeId = null;
   renderCanvas();
   panState = { startX: event.clientX, startY: event.clientY, originX: view.x, originY: view.y };
   document.addEventListener("mousemove", onPan);
@@ -814,6 +830,14 @@ saveFlowButton.addEventListener("click", async () => {
   }
 });
 
+duplicateButton.addEventListener("click", () => {
+  duplicateSelection();
+});
+
+deleteButton.addEventListener("click", () => {
+  deleteSelection();
+});
+
 undoButton.addEventListener("click", () => {
   if (history.past.length <= 1) return;
   const current = history.past.pop();
@@ -869,6 +893,18 @@ runButton.addEventListener("click", async () => {
 
 window.addEventListener("resize", () => {
   drawEdges();
+});
+
+window.addEventListener("keydown", (event) => {
+  if (event.target && ["INPUT", "TEXTAREA", "SELECT"].includes(event.target.tagName)) return;
+  if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "d") {
+    event.preventDefault();
+    duplicateSelection();
+  }
+  if (event.key === "Delete" || event.key === "Backspace") {
+    event.preventDefault();
+    deleteSelection();
+  }
 });
 
 loadStudio();
@@ -943,4 +979,63 @@ function updateHistoryButtons() {
   if (!undoButton || !redoButton) return;
   undoButton.disabled = history.past.length <= 1;
   redoButton.disabled = history.future.length === 0;
+}
+
+function deleteSelection() {
+  if (state.selectedEdgeId) {
+    state.edges = state.edges.filter((edge) => edge.id !== state.selectedEdgeId);
+    state.selectedEdgeId = null;
+    setDirty(true);
+    pushHistory();
+    renderCanvas();
+    return;
+  }
+  if (!state.selectedNodeIds.size) return;
+  const selectedIds = new Set(state.selectedNodeIds);
+  state.nodes = state.nodes.filter((node) => !selectedIds.has(node.id));
+  state.edges = state.edges.filter((edge) => !selectedIds.has(edge.from.node) && !selectedIds.has(edge.to.node));
+  for (const id of selectedIds) {
+    state.positions.delete(id);
+  }
+  state.selectedNodeIds.clear();
+  state.selectedNodeId = null;
+  setDirty(true);
+  pushHistory();
+  renderCanvas();
+}
+
+function duplicateSelection() {
+  if (!state.selectedNodeIds.size) return;
+  const selectedIds = Array.from(state.selectedNodeIds);
+  const idMap = new Map();
+  const newNodes = [];
+  for (const id of selectedIds) {
+    const node = state.nodes.find((entry) => entry.id === id);
+    if (!node) continue;
+    const newId = `node_${Date.now()}_${Math.floor(Math.random() * 1000)}`;
+    idMap.set(id, newId);
+    newNodes.push({
+      ...JSON.parse(JSON.stringify(node)),
+      id: newId
+    });
+    const pos = state.positions.get(id) ?? { x: 0, y: 0 };
+    state.positions.set(newId, { x: pos.x + 40, y: pos.y + 40 });
+  }
+  const newEdges = [];
+  for (const edge of state.edges) {
+    if (idMap.has(edge.from.node) && idMap.has(edge.to.node)) {
+      newEdges.push({
+        id: `edge_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
+        from: { node: idMap.get(edge.from.node), port: edge.from.port },
+        to: { node: idMap.get(edge.to.node), port: edge.to.port }
+      });
+    }
+  }
+  state.nodes = [...state.nodes, ...newNodes];
+  state.edges = [...state.edges, ...newEdges];
+  state.selectedNodeIds = new Set(newNodes.map((node) => node.id));
+  state.selectedNodeId = newNodes[0]?.id ?? null;
+  setDirty(true);
+  pushHistory();
+  renderCanvas();
 }
