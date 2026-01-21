@@ -14,6 +14,7 @@ export class SchemaValidator {
   }
 
   private async addSchemaFromUrl(id: string, url: URL) {
+    if (this.ajv.getSchema(id)) return;
     const filePath = fileURLToPath(url);
     const raw = await readFile(filePath, "utf-8");
     this.ajv.addSchema(JSON.parse(raw), id);
@@ -23,7 +24,6 @@ export class SchemaValidator {
     if (!schema.$ref) return;
     const resolved = resolveSchemaRef(schema.$ref);
     if (!resolved) return;
-    if (this.ajv.getSchema(schema.$ref)) return;
     await this.addSchemaFromUrl(schema.$ref, resolved);
   }
 
