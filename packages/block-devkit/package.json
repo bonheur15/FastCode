@@ -1,0 +1,6 @@
+{
+  "name": "@fastcode/block-devkit",
+  "private": true,
+  "type": "module",
+  "main": "src/index.ts"
+}

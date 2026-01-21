@@ -1,0 +1,18 @@
+{
+  "name": "Hello FastCode",
+  "id": "proj_hello",
+  "version": "0.1.0",
+  "runtime": {
+    "mode": "interpreted",
+    "defaultPort": 4000
+  },
+  "codegen": {
+    "target": "node",
+    "language": "ts",
+    "outDir": "generated/node"
+  },
+  "sync": {
+    "enabled": false,
+    "cloudOrgId": null
+  }
+}

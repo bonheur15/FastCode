@@ -1,0 +1,21 @@
+{
+  "$id": "fastcode://schemas/ctx.schema.json",
+  "type": "object",
+  "properties": {
+    "requestId": { "type": "string" },
+    "traceId": { "type": "string" },
+    "env": { "type": "object", "additionalProperties": true },
+    "logger": { "type": "object" },
+    "auth": {
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "roles": { "type": "array", "items": { "type": "string" } }
+      },
+      "required": [],
+      "additionalProperties": true
+    }
+  },
+  "required": ["requestId"],
+  "additionalProperties": true
+}

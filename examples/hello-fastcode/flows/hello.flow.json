@@ -1,0 +1,46 @@
+{
+  "id": "flow_hello",
+  "name": "Hello API",
+  "entry": "node_http_in",
+  "nodes": [
+    {
+      "id": "node_http_in",
+      "kind": "input",
+      "blockRef": "fastcode/http.route@1.0.0",
+      "config": { "method": "GET", "path": "/hello/:name" }
+    },
+    {
+      "id": "node_transform",
+      "kind": "process",
+      "blockRef": "fastcode/data.transform@1.0.0",
+      "config": {
+        "mapping": {
+          "message": "Hello, ${params.name}!",
+          "receivedAt": { "const": "NOW" }
+        }
+      }
+    },
+    {
+      "id": "node_http_out",
+      "kind": "output",
+      "blockRef": "fastcode/http.response@1.0.0",
+      "config": { "status": 200 }
+    }
+  ],
+  "edges": [
+    {
+      "id": "edge_params",
+      "from": { "node": "node_http_in", "port": "params" },
+      "to": { "node": "node_transform", "port": "input" }
+    },
+    {
+      "id": "edge_body",
+      "from": { "node": "node_transform", "port": "output" },
+      "to": { "node": "node_http_out", "port": "body" }
+    }
+  ],
+  "settings": {
+    "timeoutMs": 15000,
+    "retries": 0
+  }
+}

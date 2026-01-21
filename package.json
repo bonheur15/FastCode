@@ -1,8 +1,19 @@
 {
   "name": "fastcode",
-  "module": "index.ts",
-  "type": "module",
   "private": true,
+  "type": "module",
+  "workspaces": [
+    "apps/*",
+    "packages/*",
+    "examples/*"
+  ],
+  "scripts": {
+    "dev:daemon": "bun run --watch apps/local-daemon/src/index.ts",
+    "dev:studio": "bun run --watch apps/studio/src/dev.ts",
+    "dev": "bun run --watch apps/local-daemon/src/index.ts",
+    "cli": "bun run packages/cli/src/index.ts",
+    "run:example": "bun run packages/cli/src/index.ts run examples/hello-fastcode/flows/hello.flow.json"
+  },
   "devDependencies": {
     "@types/bun": "latest"
   },
