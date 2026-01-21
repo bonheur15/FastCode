@@ -11,6 +11,7 @@ const nodesEl = document.getElementById("nodes");
 const edgesEl = document.getElementById("edges");
 const canvasEl = document.getElementById("canvas");
 const selectionRect = document.getElementById("selection-rect");
+const minimapEl = document.getElementById("minimap");
 const zoomInButton = document.getElementById("zoom-in");
 const zoomOutButton = document.getElementById("zoom-out");
 const zoomLevel = document.getElementById("zoom-level");
@@ -41,6 +42,8 @@ const view = {
   y: 0,
   scale: 1
 };
+
+const GRID_SIZE = 20;
 
 let connectState = null;
 let dragState = null;
@@ -134,7 +137,7 @@ function renderBlockLibrary() {
       };
       state.nodes.push(newNode);
       const position = getCanvasCenter();
-      state.positions.set(newNode.id, { x: position.x, y: position.y });
+      state.positions.set(newNode.id, { x: snapValue(position.x), y: snapValue(position.y) });
       renderCanvas();
       setSelection(newNode.id);
       setDirty(true);
@@ -225,6 +228,7 @@ function renderCanvas() {
     nodesEl.appendChild(nodeEl);
   }
   drawEdges();
+  renderMinimap();
 }
 
 function renderPorts(ports, type) {
@@ -314,8 +318,8 @@ function onDrag(event) {
   for (const entry of dragState.origins) {
     if (!entry.pos) continue;
     state.positions.set(entry.id, {
-      x: entry.pos.x + dx,
-      y: entry.pos.y + dy
+      x: snapValue(entry.pos.x + dx),
+      y: snapValue(entry.pos.y + dy)
     });
   }
   setDirty(true);
@@ -405,6 +409,106 @@ function updateView() {
   zoomLevel.textContent = `${Math.round(view.scale * 100)}%`;
 }
 
+function snapValue(value) {
+  return Math.round(value / GRID_SIZE) * GRID_SIZE;
+}
+
+function zoomToFit() {
+  if (!state.nodes.length) return;
+  const canvasRect = canvasEl.getBoundingClientRect();
+  let bounds = null;
+  for (const node of state.nodes) {
+    const nodeEl = nodesEl.querySelector(`[data-node="${node.id}"]`);
+    if (!nodeEl) continue;
+    const rect = nodeEl.getBoundingClientRect();
+    const left = rect.left - canvasRect.left;
+    const top = rect.top - canvasRect.top;
+    const right = rect.right - canvasRect.left;
+    const bottom = rect.bottom - canvasRect.top;
+    if (!bounds) {
+      bounds = { left, top, right, bottom };
+    } else {
+      bounds.left = Math.min(bounds.left, left);
+      bounds.top = Math.min(bounds.top, top);
+      bounds.right = Math.max(bounds.right, right);
+      bounds.bottom = Math.max(bounds.bottom, bottom);
+    }
+  }
+  if (!bounds) return;
+  const padding = 80;
+  const width = bounds.right - bounds.left + padding * 2;
+  const height = bounds.bottom - bounds.top + padding * 2;
+  const scaleX = canvasRect.width / width;
+  const scaleY = canvasRect.height / height;
+  view.scale = Math.min(1.4, Math.max(0.5, Math.min(scaleX, scaleY)));
+  view.x = canvasRect.width / 2 - ((bounds.left + bounds.right) / 2);
+  view.y = canvasRect.height / 2 - ((bounds.top + bounds.bottom) / 2);
+  updateView();
+  drawEdges();
+}
+
+function renderMinimap() {
+  if (!minimapEl) return;
+  minimapEl.innerHTML = "";
+  const width = minimapEl.clientWidth || 180;
+  const height = minimapEl.clientHeight || 120;
+  const nodeWidth = 180;
+  const nodeHeight = 120;
+  if (!state.nodes.length) return;
+  let bounds = null;
+  for (const node of state.nodes) {
+    const pos = state.positions.get(node.id) ?? { x: 0, y: 0 };
+    const left = pos.x;
+    const top = pos.y;
+    const right = pos.x + nodeWidth;
+    const bottom = pos.y + nodeHeight;
+    if (!bounds) {
+      bounds = { left, top, right, bottom };
+    } else {
+      bounds.left = Math.min(bounds.left, left);
+      bounds.top = Math.min(bounds.top, top);
+      bounds.right = Math.max(bounds.right, right);
+      bounds.bottom = Math.max(bounds.bottom, bottom);
+    }
+  }
+  if (!bounds) return;
+  const padding = 40;
+  const totalWidth = bounds.right - bounds.left + padding * 2;
+  const totalHeight = bounds.bottom - bounds.top + padding * 2;
+  const scale = Math.min(width / totalWidth, height / totalHeight);
+  const offsetX = (width - totalWidth * scale) / 2;
+  const offsetY = (height - totalHeight * scale) / 2;
+
+  const svgNS = "http://www.w3.org/2000/svg";
+  for (const node of state.nodes) {
+    const pos = state.positions.get(node.id) ?? { x: 0, y: 0 };
+    const rect = document.createElementNS(svgNS, "rect");
+    rect.setAttribute("x", String(offsetX + (pos.x - bounds.left + padding) * scale));
+    rect.setAttribute("y", String(offsetY + (pos.y - bounds.top + padding) * scale));
+    rect.setAttribute("width", String(nodeWidth * scale));
+    rect.setAttribute("height", String(nodeHeight * scale));
+    rect.setAttribute("rx", "4");
+    rect.setAttribute("fill", state.selectedNodeIds.has(node.id) ? "#21506d" : "#9aa9b2");
+    rect.setAttribute("opacity", state.selectedNodeIds.has(node.id) ? "0.7" : "0.4");
+    minimapEl.appendChild(rect);
+  }
+
+  const canvasRect = canvasEl.getBoundingClientRect();
+  const viewLeft = (-view.x) / view.scale;
+  const viewTop = (-view.y) / view.scale;
+  const viewRight = (canvasRect.width - view.x) / view.scale;
+  const viewBottom = (canvasRect.height - view.y) / view.scale;
+  const viewport = document.createElementNS(svgNS, "rect");
+  viewport.setAttribute("x", String(offsetX + (viewLeft - bounds.left + padding) * scale));
+  viewport.setAttribute("y", String(offsetY + (viewTop - bounds.top + padding) * scale));
+  viewport.setAttribute("width", String((viewRight - viewLeft) * scale));
+  viewport.setAttribute("height", String((viewBottom - viewTop) * scale));
+  viewport.setAttribute("fill", "none");
+  viewport.setAttribute("stroke", "#21506d");
+  viewport.setAttribute("stroke-width", "1");
+  minimapEl.appendChild(viewport);
+}
+
 canvasEl.addEventListener("mousedown", (event) => {
   if (event.target.closest(".node")) return;
   if (event.shiftKey) {
@@ -425,6 +529,7 @@ function onPan(event) {
   view.y = panState.originY + (event.clientY - panState.startY);
   updateView();
   drawEdges();
+  renderMinimap();
 }
 
 function stopPan() {
@@ -505,17 +610,18 @@ zoomInButton.addEventListener("click", () => {
   view.scale = Math.min(1.6, view.scale + 0.1);
   updateView();
   drawEdges();
+  renderMinimap();
 });
 
 zoomOutButton.addEventListener("click", () => {
   view.scale = Math.max(0.6, view.scale - 0.1);
   updateView();
   drawEdges();
+  renderMinimap();
 });
 
 fitViewButton.addEventListener("click", () => {
-  layoutNodes();
-  renderCanvas();
+  zoomToFit();
 });
 
 autoLayoutButton.addEventListener("click", () => {
