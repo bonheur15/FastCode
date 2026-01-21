@@ -127,6 +127,18 @@ body {
   min-height: calc(100vh - 120px);
 }
 
+.workspace.hide-left {
+  grid-template-columns: 1fr 320px;
+}
+
+.workspace.hide-right {
+  grid-template-columns: 280px 1fr;
+}
+
+.workspace.hide-left.hide-right {
+  grid-template-columns: 1fr;
+}
+
 .panel {
   background: var(--surface);
   border: 1px solid var(--border);
@@ -158,10 +170,18 @@ body {
   gap: 16px;
 }
 
+.sidebar.hidden {
+  display: none;
+}
+
 .inspector {
   display: flex;
   flex-direction: column;
   gap: 16px;
+}
+
+.inspector.hidden {
+  display: none;
 }
 
 .canvas-panel {
@@ -180,6 +200,8 @@ body {
   padding: 10px 16px;
   border: 1px solid var(--border);
   box-shadow: var(--shadow);
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
 .toolbar-group {
@@ -242,6 +264,15 @@ body {
   min-height: 620px;
 }
 
+.canvas::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 20% 20%, rgba(33, 80, 109, 0.12), transparent 45%),
+    radial-gradient(circle at 80% 80%, rgba(33, 80, 109, 0.08), transparent 50%);
+  pointer-events: none;
+}
+
 .edges {
   position: absolute;
   inset: 0;
@@ -297,6 +328,16 @@ body {
   cursor: grab;
   transition: box-shadow 0.2s ease, border-color 0.2s ease, transform 0.12s ease, left 0.14s ease, top 0.14s ease;
   will-change: transform;
+}
+
+.node code {
+  display: block;
+  background: rgba(20, 24, 28, 0.05);
+  border-radius: 10px;
+  padding: 6px 8px;
+  font-size: 11px;
+  color: #2c3137;
+  margin-top: 8px;
 }
 
 .node.selected {
@@ -467,6 +508,38 @@ h2 {
   display: flex;
   flex-direction: column;
   gap: 10px;
+}
+
+.search input {
+  width: 100%;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  padding: 10px 12px;
+  font-size: 13px;
+  font-family: "Courier New", Courier, monospace;
+  background: #fff;
+}
+
+.block-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.block-item .meta {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.block-item .pill {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--muted);
+  background: rgba(20, 24, 28, 0.08);
+  padding: 2px 6px;
+  border-radius: 999px;
 }
 
 .list-item {

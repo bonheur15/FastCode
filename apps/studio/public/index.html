@@ -24,7 +24,7 @@
     </header>
 
     <main class="workspace">
-      <aside class="sidebar">
+      <aside class="sidebar" id="sidebar">
         <section class="panel compact">
           <h2>Project</h2>
           <div class="card" id="project-card">
@@ -54,6 +54,9 @@
 
         <section class="panel compact">
           <h2>Block Library</h2>
+          <div class="card search">
+            <input id="block-search" type="text" placeholder="Search blocks, categories, or tags" />
+          </div>
           <div class="list" id="block-list"></div>
         </section>
       </aside>
@@ -75,6 +78,10 @@
             <button class="ghost" id="redo-action">Redo</button>
             <span class="dirty" id="save-status">Saved</span>
           </div>
+          <div class="toolbar-group">
+            <button class="ghost" id="toggle-left">Library</button>
+            <button class="ghost" id="toggle-right">Inspector</button>
+          </div>
         </div>
         <div class="canvas" id="canvas">
           <svg class="edges" id="edges"></svg>
@@ -87,7 +94,7 @@
         </div>
       </section>
 
-      <aside class="inspector">
+      <aside class="inspector" id="inspector">
         <section class="panel compact">
           <h2>Selection</h2>
           <div class="card" id="flow-details">

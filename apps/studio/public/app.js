@@ -25,6 +25,11 @@ const undoButton = document.getElementById("undo-action");
 const redoButton = document.getElementById("redo-action");
 const duplicateButton = document.getElementById("duplicate-node");
 const deleteButton = document.getElementById("delete-selection");
+const toggleLeftButton = document.getElementById("toggle-left");
+const toggleRightButton = document.getElementById("toggle-right");
+const sidebarEl = document.getElementById("sidebar");
+const inspectorEl = document.getElementById("inspector");
+const blockSearch = document.getElementById("block-search");
 
 const flowCount = document.getElementById("flow-count");
 const blockCount = document.getElementById("block-count");
@@ -34,6 +39,7 @@ const state = {
   project: null,
   flows: [],
   blocks: [],
+  filteredBlocks: [],
   selectedFlow: null,
   nodes: [],
   edges: [],
@@ -81,9 +87,10 @@ async function loadStudio() {
       fetchJson("/api/blocks")
     ]);
 
-    state.project = project;
-    state.flows = flows;
-    state.blocks = blocks;
+  state.project = project;
+  state.flows = flows;
+  state.blocks = blocks;
+  state.filteredBlocks = blocks;
 
     projectCard.innerHTML = `
       <div class="card-title">${project.name}</div>
@@ -126,18 +133,24 @@ function renderFlowList() {
 }
 
 function renderBlockLibrary() {
-  blockList.innerHTML = state.blocks
+  blockList.innerHTML = state.filteredBlocks
     .map(
       (block) => `
-        <div class="list-item" data-block="${block.id}">
-          <strong>${block.displayName}</strong>
-          <small>${block.id} · ${block.kind}</small>
+        <div class="list-item block-item" data-block="${block.id}" draggable="true">
+          <div class="meta">
+            <strong>${block.displayName}</strong>
+            <small>${block.id} · ${block.kind}</small>
+          </div>
+          <span class="pill">${block.kind}</span>
         </div>
       `
     )
     .join("");
 
   blockList.querySelectorAll(".list-item").forEach((item) => {
+    item.addEventListener("dragstart", (event) => {
+      event.dataTransfer?.setData("text/plain", item.dataset.block ?? "");
+    });
     item.addEventListener("dblclick", () => {
       const block = state.blocks.find((entry) => entry.id === item.dataset.block);
       if (!block || !state.selectedFlow) return;
@@ -243,6 +256,7 @@ function renderCanvas() {
         ${renderPorts(block?.inputPorts ?? {}, "input")}
         ${renderPorts(block?.outputPorts ?? {}, "output")}
       </div>
+      <code>${node.blockRef}</code>
     `;
     nodeEl.addEventListener("mousedown", (event) => startDrag(event, node.id));
     nodeEl.addEventListener("click", (event) => setSelection(node.id, event));
@@ -266,6 +280,20 @@ function renderPorts(ports, type) {
       `;
     })
     .join("");
+}
+
+function filterBlocks() {
+  const query = (blockSearch?.value ?? "").toLowerCase();
+  if (!query) {
+    state.filteredBlocks = state.blocks;
+    renderBlockLibrary();
+    return;
+  }
+  state.filteredBlocks = state.blocks.filter((block) => {
+    const haystack = `${block.displayName} ${block.id} ${block.kind}`.toLowerCase();
+    return haystack.includes(query);
+  });
+  renderBlockLibrary();
 }
 
 function resolveBlock(blockRef) {
@@ -722,6 +750,33 @@ canvasEl.addEventListener("mousedown", (event) => {
   document.addEventListener("mouseup", stopPan);
 });
 
+canvasEl.addEventListener("dragover", (event) => {
+  event.preventDefault();
+});
+
+canvasEl.addEventListener("drop", (event) => {
+  event.preventDefault();
+  const blockId = event.dataTransfer?.getData("text/plain");
+  if (!blockId || !state.selectedFlow) return;
+  const block = state.blocks.find((entry) => entry.id === blockId);
+  if (!block) return;
+  const rect = canvasEl.getBoundingClientRect();
+  const x = (event.clientX - rect.left - view.x) / view.scale;
+  const y = (event.clientY - rect.top - view.y) / view.scale;
+  const newNode = {
+    id: `node_${Date.now()}`,
+    kind: block.kind,
+    blockRef: `fastcode/${block.id}@${block.version}`,
+    config: {}
+  };
+  state.nodes.push(newNode);
+  state.positions.set(newNode.id, { x: snapValue(x), y: snapValue(y) });
+  renderCanvas();
+  setSelection(newNode.id);
+  setDirty(true);
+  pushHistory();
+});
+
 function onPan(event) {
   if (!panState) return;
   view.x = panState.originX + (event.clientX - panState.startX);
@@ -846,6 +901,16 @@ saveFlowButton.addEventListener("click", async () => {
   }
 });
 
+toggleLeftButton.addEventListener("click", () => {
+  sidebarEl.classList.toggle("hidden");
+  document.body.querySelector(".workspace")?.classList.toggle("hide-left");
+});
+
+toggleRightButton.addEventListener("click", () => {
+  inspectorEl.classList.toggle("hidden");
+  document.body.querySelector(".workspace")?.classList.toggle("hide-right");
+});
+
 duplicateButton.addEventListener("click", () => {
   duplicateSelection();
 });
@@ -911,6 +976,10 @@ window.addEventListener("resize", () => {
   drawEdges();
 });
 
+blockSearch?.addEventListener("input", () => {
+  filterBlocks();
+});
+
 canvasEl.addEventListener("contextmenu", (event) => {
   event.preventDefault();
   const targetNode = event.target.closest(".node");
@@ -923,6 +992,7 @@ canvasEl.addEventListener("contextmenu", (event) => {
       state.selectedEdgeId = null;
       renderCanvas();
       showContextMenu(event.clientX, event.clientY, [
+        { label: "Focus node", action: () => focusNode(nodeId) },
         { label: "Duplicate node", action: () => duplicateSelection() },
         { label: "Delete node", action: () => deleteSelection() }
       ]);
@@ -1088,6 +1158,16 @@ function duplicateSelection() {
   setDirty(true);
   pushHistory();
   renderCanvas();
+}
+
+function focusNode(nodeId) {
+  const pos = state.positions.get(nodeId);
+  if (!pos) return;
+  const canvasRect = canvasEl.getBoundingClientRect();
+  view.x = canvasRect.width / 2 - pos.x * view.scale;
+  view.y = canvasRect.height / 2 - pos.y * view.scale;
+  updateView();
+  drawEdges();
 }
 
 function showContextMenu(x, y, items) {
