@@ -648,6 +648,13 @@ textarea {
   background: #fff;
 }
 
+.code-area {
+  min-height: 180px;
+  line-height: 1.5;
+  tab-size: 2;
+  white-space: pre;
+}
+
 .field {
   display: flex;
   flex-direction: column;

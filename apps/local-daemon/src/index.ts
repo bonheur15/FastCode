@@ -77,6 +77,7 @@ async function handleApi(req: Request, url: URL) {
       id: block.id,
       displayName: block.displayName,
       version: block.version,
+      category: block.category ?? null,
       kind: block.kind,
       purity: block.purity,
       inputPorts: block.inputPorts,

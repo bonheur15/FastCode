@@ -64,7 +64,7 @@ function renderField(node, key, schema) {
     return `
       <div class="field">
         <label>${key}</label>
-        <textarea rows="4" data-config-key="${key}" data-config-type="object">${value ? JSON.stringify(value, null, 2) : "{}"}</textarea>
+        <textarea class="code-area" rows="10" data-config-key="${key}" data-config-type="object">${value ? JSON.stringify(value, null, 2) : "{}"}</textarea>
       </div>
     `;
   }

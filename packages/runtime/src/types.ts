@@ -11,6 +11,7 @@ export type BlockDefinition = {
   version: string;
   kind: BlockKind;
   purity: BlockPurity;
+  category?: string;
   inputPorts: Record<string, JsonSchema>;
   outputPorts: Record<string, JsonSchema>;
   configSchema?: BlockConfigSchema;

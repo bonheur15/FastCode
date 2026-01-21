@@ -10,12 +10,20 @@ const anyObjectSchema = {
   additionalProperties: true
 };
 
+const rateLimitBuckets = new Map<string, { tokens: number; lastRefill: number }>();
+const circuitStates = new Map<string, { failures: number; state: "closed" | "open" | "half-open"; openedAt?: number }>();
+
+function resolveKey(input: Record<string, unknown>, config?: Record<string, unknown>) {
+  return String(input.key ?? config?.key ?? "default");
+}
+
 const httpRoute: RegisteredBlock = {
   id: "http.route",
   displayName: "HTTP Route",
   version: "1.0.0",
   kind: "input",
   purity: "effectful",
+  category: "HTTP",
   inputPorts: {
     ctx: { $ref: coreSchemaIds.ctx }
   },
@@ -51,6 +59,7 @@ const httpResponse: RegisteredBlock = {
   version: "1.0.0",
   kind: "output",
   purity: "effectful",
+  category: "HTTP",
   inputPorts: {
     body: { type: ["object", "array", "string", "number", "boolean", "null"], additionalProperties: true },
     status: { type: "number" },
@@ -91,6 +100,7 @@ const dataTransform: RegisteredBlock = {
   version: "1.0.0",
   kind: "process",
   purity: "pure",
+  category: "Data",
   inputPorts: {
     input: anyObjectSchema
   },
@@ -134,6 +144,7 @@ const dataValidate: RegisteredBlock = {
   version: "1.0.0",
   kind: "process",
   purity: "pure",
+  category: "Data",
   inputPorts: {
     input: anyObjectSchema
   },
@@ -166,6 +177,7 @@ const logicIf: RegisteredBlock = {
   version: "1.0.0",
   kind: "control",
   purity: "pure",
+  category: "Logic",
   inputPorts: {
     condition: { type: "boolean" },
     value: anyObjectSchema
@@ -185,6 +197,7 @@ const logicSwitch: RegisteredBlock = {
   version: "1.0.0",
   kind: "control",
   purity: "pure",
+  category: "Logic",
   inputPorts: {
     value: { type: ["string", "number", "boolean", "null"] }
   },
@@ -216,6 +229,7 @@ const errorCatch: RegisteredBlock = {
   version: "1.0.0",
   kind: "control",
   purity: "pure",
+  category: "Errors",
   inputPorts: {
     input: anyObjectSchema,
     error: anyObjectSchema
@@ -238,6 +252,7 @@ const controlParallel: RegisteredBlock = {
   version: "1.0.0",
   kind: "control",
   purity: "pure",
+  category: "Control",
   inputPorts: {
     input: anyObjectSchema
   },
@@ -255,6 +270,7 @@ const controlJoin: RegisteredBlock = {
   version: "1.0.0",
   kind: "control",
   purity: "pure",
+  category: "Control",
   inputPorts: {
     left: anyObjectSchema,
     right: anyObjectSchema
@@ -267,6 +283,266 @@ const controlJoin: RegisteredBlock = {
   }
 };
 
+const controlRateLimit: RegisteredBlock = {
+  id: "control.rateLimit",
+  displayName: "Rate Limit",
+  version: "1.0.0",
+  kind: "control",
+  purity: "effectful",
+  category: "Control",
+  inputPorts: {
+    input: anyObjectSchema,
+    key: { type: "string" },
+    action: anyObjectSchema
+  },
+  outputPorts: {
+    output: anyObjectSchema,
+    remaining: { type: "number" }
+  },
+  configSchema: {
+    type: "object",
+    properties: {
+      key: { type: "string" },
+      max: { type: "number", default: 10 },
+      intervalMs: { type: "number", default: 1000 }
+    }
+  },
+  run: async ({ input, config }) => {
+    const key = resolveKey(input, config);
+    const max = Number(config?.max ?? 10);
+    const intervalMs = Number(config?.intervalMs ?? 1000);
+    const now = Date.now();
+    const bucket = rateLimitBuckets.get(key) ?? { tokens: max, lastRefill: now };
+    const elapsed = now - bucket.lastRefill;
+    const refillTokens = Math.floor((elapsed / intervalMs) * max);
+    if (refillTokens > 0) {
+      bucket.tokens = Math.min(max, bucket.tokens + refillTokens);
+      bucket.lastRefill = now;
+    }
+    if (bucket.tokens <= 0) {
+      rateLimitBuckets.set(key, bucket);
+      throw new Error(`Rate limit exceeded for ${key}`);
+    }
+    bucket.tokens -= 1;
+    rateLimitBuckets.set(key, bucket);
+    const action = input.action;
+    if (typeof action === "function") {
+      const result = await action();
+      return { output: result, remaining: bucket.tokens };
+    }
+    return { output: input.input ?? input, remaining: bucket.tokens };
+  }
+};
+
+const controlRetry: RegisteredBlock = {
+  id: "control.retry",
+  displayName: "Retry / Backoff",
+  version: "1.0.0",
+  kind: "control",
+  purity: "effectful",
+  category: "Control",
+  inputPorts: {
+    input: anyObjectSchema,
+    action: anyObjectSchema
+  },
+  outputPorts: {
+    output: anyObjectSchema,
+    attempts: { type: "number" }
+  },
+  configSchema: {
+    type: "object",
+    properties: {
+      retries: { type: "number", default: 3 },
+      backoffMs: { type: "number", default: 200 },
+      jitterMs: { type: "number", default: 100 }
+    }
+  },
+  run: async ({ input, config }) => {
+    const retries = Number(config?.retries ?? 3);
+    const backoffMs = Number(config?.backoffMs ?? 200);
+    const jitterMs = Number(config?.jitterMs ?? 100);
+    const action = input.action;
+    if (typeof action !== "function") {
+      return { output: input.input ?? input, attempts: 0 };
+    }
+    let attempt = 0;
+    while (attempt <= retries) {
+      try {
+        const result = await action();
+        return { output: result, attempts: attempt + 1 };
+      } catch (error) {
+        if (attempt === retries) throw error;
+        const delay = backoffMs * Math.pow(2, attempt) + Math.random() * jitterMs;
+        await new Promise((resolve) => setTimeout(resolve, delay));
+        attempt += 1;
+      }
+    }
+    return { output: null, attempts: attempt };
+  }
+};
+
+const controlCircuit: RegisteredBlock = {
+  id: "control.circuit",
+  displayName: "Circuit Breaker",
+  version: "1.0.0",
+  kind: "control",
+  purity: "effectful",
+  category: "Control",
+  inputPorts: {
+    input: anyObjectSchema,
+    key: { type: "string" },
+    action: anyObjectSchema
+  },
+  outputPorts: {
+    output: anyObjectSchema,
+    state: { type: "string" }
+  },
+  configSchema: {
+    type: "object",
+    properties: {
+      key: { type: "string" },
+      failureThreshold: { type: "number", default: 3 },
+      resetTimeoutMs: { type: "number", default: 5000 }
+    }
+  },
+  run: async ({ input, config }) => {
+    const key = resolveKey(input, config);
+    const threshold = Number(config?.failureThreshold ?? 3);
+    const resetTimeoutMs = Number(config?.resetTimeoutMs ?? 5000);
+    const now = Date.now();
+    const circuit = circuitStates.get(key) ?? { failures: 0, state: "closed" };
+    if (circuit.state === "open") {
+      if (circuit.openedAt && now - circuit.openedAt > resetTimeoutMs) {
+        circuit.state = "half-open";
+      } else {
+        circuitStates.set(key, circuit);
+        throw new Error(`Circuit open for ${key}`);
+      }
+    }
+    const action = input.action;
+    if (typeof action !== "function") {
+      return { output: input.input ?? input, state: circuit.state };
+    }
+    try {
+      const result = await action();
+      circuit.failures = 0;
+      circuit.state = "closed";
+      circuitStates.set(key, circuit);
+      return { output: result, state: circuit.state };
+    } catch (error) {
+      circuit.failures += 1;
+      if (circuit.failures >= threshold) {
+        circuit.state = "open";
+        circuit.openedAt = now;
+      }
+      circuitStates.set(key, circuit);
+      throw error;
+    }
+  }
+};
+
+const dataMap: RegisteredBlock = {
+  id: "data.map",
+  displayName: "Map",
+  version: "1.0.0",
+  kind: "process",
+  purity: "pure",
+  category: "Data",
+  inputPorts: {
+    items: { type: "array" }
+  },
+  outputPorts: {
+    items: { type: "array" },
+    count: { type: "number" }
+  },
+  configSchema: {
+    type: "object",
+    properties: {
+      mapping: { type: "object", additionalProperties: true }
+    }
+  },
+  run: async ({ input, config, ctx }) => {
+    const items = Array.isArray(input.items) ? input.items : [];
+    const mapping = (config?.mapping ?? {}) as Record<string, unknown>;
+    const normalized: Record<string, { const: unknown } | string | { template: string }> = {};
+    for (const [key, value] of Object.entries(mapping)) {
+      if (typeof value === "string") {
+        normalized[key] = value;
+        continue;
+      }
+      if (value && typeof value === "object" && "const" in value) {
+        normalized[key] = { const: (value as { const: unknown }).const };
+        continue;
+      }
+      normalized[key] = { const: value };
+    }
+    const mapped = items.map((item) => {
+      const source = item && typeof item === "object" ? (item as Record<string, unknown>) : { value: item };
+      return applyMapping(source, normalized);
+    });
+    return { items: mapped, count: mapped.length };
+  }
+};
+
+const dataReduce: RegisteredBlock = {
+  id: "data.reduce",
+  displayName: "Reduce",
+  version: "1.0.0",
+  kind: "process",
+  purity: "pure",
+  category: "Data",
+  inputPorts: {
+    items: { type: "array" }
+  },
+  outputPorts: {
+    result: anyObjectSchema
+  },
+  configSchema: {
+    type: "object",
+    properties: {
+      mode: { type: "string", enum: ["sum", "count", "merge", "concat"] }
+    }
+  },
+  run: async ({ input, config }) => {
+    const items = Array.isArray(input.items) ? input.items : [];
+    const mode = String(config?.mode ?? "count");
+    if (mode === "sum") {
+      const sum = items.reduce((acc, value) => acc + Number(value ?? 0), 0);
+      return { result: sum };
+    }
+    if (mode === "merge") {
+      const merged = items.reduce((acc, value) => ({ ...acc, ...(value as Record<string, unknown>) }), {});
+      return { result: merged };
+    }
+    if (mode === "concat") {
+      const merged = items.reduce((acc, value) => acc.concat(value ?? []), []);
+      return { result: merged };
+    }
+    return { result: items.length };
+  }
+};
+
+const dataLoop: RegisteredBlock = {
+  id: "data.loop",
+  displayName: "Loop",
+  version: "1.0.0",
+  kind: "process",
+  purity: "pure",
+  category: "Data",
+  inputPorts: {
+    items: { type: "array" }
+  },
+  outputPorts: {
+    value: anyObjectSchema,
+    count: { type: "number" }
+  },
+  run: async ({ input }) => {
+    const items = Array.isArray(input.items) ? input.items : [];
+    const last = items.length ? items[items.length - 1] : null;
+    return { value: last ?? null, count: items.length };
+  }
+};
+
 export const builtInBlocks: Array<{ blockRef: string; block: RegisteredBlock }> = [
   { blockRef: "fastcode/http.route@1.0.0", block: httpRoute },
   { blockRef: "fastcode/http.response@1.0.0", block: httpResponse },
@@ -276,5 +552,11 @@ export const builtInBlocks: Array<{ blockRef: string; block: RegisteredBlock }> 
   { blockRef: "fastcode/logic.switch@1.0.0", block: logicSwitch },
   { blockRef: "fastcode/error.tryCatch@1.0.0", block: errorCatch },
   { blockRef: "fastcode/control.parallel@1.0.0", block: controlParallel },
-  { blockRef: "fastcode/control.join@1.0.0", block: controlJoin }
+  { blockRef: "fastcode/control.join@1.0.0", block: controlJoin },
+  { blockRef: "fastcode/control.rateLimit@1.0.0", block: controlRateLimit },
+  { blockRef: "fastcode/control.retry@1.0.0", block: controlRetry },
+  { blockRef: "fastcode/control.circuit@1.0.0", block: controlCircuit },
+  { blockRef: "fastcode/data.map@1.0.0", block: dataMap },
+  { blockRef: "fastcode/data.reduce@1.0.0", block: dataReduce },
+  { blockRef: "fastcode/data.loop@1.0.0", block: dataLoop }
 ];
