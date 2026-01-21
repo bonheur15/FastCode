@@ -29,6 +29,8 @@ export const dom = {
   redoButton: document.getElementById("redo-action"),
   toggleLeftButton: document.getElementById("toggle-left"),
   toggleRightButton: document.getElementById("toggle-right"),
+  dockTrigger: document.getElementById("dock-trigger"),
+  dockPopover: document.getElementById("dock-popover"),
   sidebarEl: document.getElementById("sidebar"),
   inspectorEl: document.getElementById("inspector"),
   workspaceEl: document.querySelector(".workspace"),

@@ -190,7 +190,7 @@ function bindEvents() {
     }
   });
 
-  dom.undoButton.addEventListener("click", () => {
+  dom.undoButton?.addEventListener("click", () => {
     if (history.history.past.length <= 1) return;
     const current = history.history.past.pop();
     if (current) history.history.future.unshift(current);
@@ -198,7 +198,7 @@ function bindEvents() {
     if (previous) history.restoreState(previous);
   });
 
-  dom.redoButton.addEventListener("click", () => {
+  dom.redoButton?.addEventListener("click", () => {
     if (!history.history.future.length) return;
     const next = history.history.future.shift();
     if (!next) return;
@@ -222,6 +222,10 @@ function bindEvents() {
   dom.toggleRightButton.addEventListener("click", () => {
     dom.inspectorEl.classList.toggle("hidden");
     dom.workspaceEl.classList.toggle("hide-right");
+  });
+
+  dom.dockTrigger?.addEventListener("click", () => {
+    dom.dockPopover?.classList.toggle("open");
   });
 
   window.addEventListener("keydown", (event) => {

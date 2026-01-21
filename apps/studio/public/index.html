@@ -68,9 +68,16 @@
             <span class="dirty" id="save-status">Saved</span>
           </div>
           <div class="floating-dock">
-            <button class="ghost" id="toggle-left">Library</button>
-            <button class="ghost" id="toggle-right">Inspector</button>
-            <span class="status" id="status">Connecting…</span>
+            <button class="ghost dock-trigger" id="dock-trigger">+</button>
+            <div class="dock-popover" id="dock-popover">
+              <button class="ghost" id="toggle-left">Library</button>
+              <button class="ghost" id="toggle-right">Inspector</button>
+              <button class="ghost" id="fit-view">Fit View</button>
+              <button class="ghost" id="auto-layout">Auto Layout</button>
+              <button class="ghost" id="undo-action">Undo</button>
+              <button class="ghost" id="redo-action">Redo</button>
+              <span class="status" id="status">Connecting…</span>
+            </div>
           </div>
         </div>
       </section>

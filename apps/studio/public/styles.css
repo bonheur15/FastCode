@@ -217,15 +217,15 @@ body {
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.86), rgba(248, 249, 250, 0.92)),
     repeating-linear-gradient(
       0deg,
-      rgba(20, 24, 28, 0.04),
-      rgba(20, 24, 28, 0.04) 1px,
+      rgba(20, 24, 28, 0.07),
+      rgba(20, 24, 28, 0.07) 1px,
       transparent 1px,
       transparent 32px
     ),
     repeating-linear-gradient(
       90deg,
-      rgba(20, 24, 28, 0.04),
-      rgba(20, 24, 28, 0.04) 1px,
+      rgba(20, 24, 28, 0.07),
+      rgba(20, 24, 28, 0.07) 1px,
       transparent 1px,
       transparent 32px
     );
@@ -261,6 +261,32 @@ body {
   border: 1px solid var(--border);
   box-shadow: 0 8px 18px rgba(20, 24, 28, 0.12);
   z-index: 5;
+}
+
+.dock-trigger {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  font-size: 16px;
+  border-radius: 999px;
+}
+
+.dock-popover {
+  position: absolute;
+  top: 42px;
+  left: 0;
+  display: none;
+  flex-direction: column;
+  gap: 6px;
+  background: rgba(255, 255, 255, 0.96);
+  border-radius: 12px;
+  padding: 10px;
+  border: 1px solid var(--border);
+  box-shadow: 0 8px 18px rgba(20, 24, 28, 0.12);
+}
+
+.dock-popover.open {
+  display: flex;
 }
 
 .canvas::after {
