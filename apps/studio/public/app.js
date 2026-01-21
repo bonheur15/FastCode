@@ -10,6 +10,7 @@ const runButton = document.getElementById("run-flow");
 const nodesEl = document.getElementById("nodes");
 const edgesEl = document.getElementById("edges");
 const canvasEl = document.getElementById("canvas");
+const selectionRect = document.getElementById("selection-rect");
 const zoomInButton = document.getElementById("zoom-in");
 const zoomOutButton = document.getElementById("zoom-out");
 const zoomLevel = document.getElementById("zoom-level");
@@ -31,6 +32,7 @@ const state = {
   edges: [],
   positions: new Map(),
   selectedNodeId: null,
+  selectedNodeIds: new Set(),
   dirty: false
 };
 
@@ -42,6 +44,7 @@ const view = {
 
 let connectState = null;
 let dragState = null;
+let selectionState = null;
 let panState = null;
 
 async function fetchJson(path) {
@@ -146,6 +149,7 @@ async function loadFlow(flowId) {
   state.edges = flow.edges.map((edge) => ({ ...edge }));
   state.positions = new Map();
   state.selectedNodeId = null;
+  state.selectedNodeIds = new Set();
   loadLayout(flow);
   renderCanvas();
   setDirty(false);
@@ -201,7 +205,8 @@ function renderCanvas() {
     const position = state.positions.get(node.id) ?? { x: 80, y: 80 };
     const block = resolveBlock(node.blockRef);
     const nodeEl = document.createElement("div");
-    nodeEl.className = `node${state.selectedNodeId === node.id ? " selected" : ""}`;
+    const selected = state.selectedNodeIds.has(node.id);
+    nodeEl.className = `node${selected ? " selected" : ""}`;
     nodeEl.style.left = `${position.x}px`;
     nodeEl.style.top = `${position.y}px`;
     nodeEl.dataset.node = node.id;
@@ -216,7 +221,7 @@ function renderCanvas() {
       </div>
     `;
     nodeEl.addEventListener("mousedown", (event) => startDrag(event, node.id));
-    nodeEl.addEventListener("click", () => setSelection(node.id));
+    nodeEl.addEventListener("click", (event) => setSelection(node.id, event));
     nodesEl.appendChild(nodeEl);
   }
   drawEdges();
@@ -285,11 +290,18 @@ function startDrag(event, nodeId) {
     startConnect(event, nodeId, event.target.dataset.portDot, event.target.dataset.kind);
     return;
   }
+  if (!state.selectedNodeIds.has(nodeId)) {
+    setSelection(nodeId, event);
+  }
+  const selectedIds = Array.from(state.selectedNodeIds);
   dragState = {
     nodeId,
+    nodeIds: selectedIds.length ? selectedIds : [nodeId],
     startX: event.clientX,
     startY: event.clientY,
-    origin: state.positions.get(nodeId)
+    origins: selectedIds.length
+      ? selectedIds.map((id) => ({ id, pos: state.positions.get(id) }))
+      : [{ id: nodeId, pos: state.positions.get(nodeId) }]
   };
   document.addEventListener("mousemove", onDrag);
   document.addEventListener("mouseup", stopDrag);
@@ -299,10 +311,13 @@ function onDrag(event) {
   if (!dragState) return;
   const dx = (event.clientX - dragState.startX) / view.scale;
   const dy = (event.clientY - dragState.startY) / view.scale;
-  state.positions.set(dragState.nodeId, {
-    x: dragState.origin.x + dx,
-    y: dragState.origin.y + dy
-  });
+  for (const entry of dragState.origins) {
+    if (!entry.pos) continue;
+    state.positions.set(entry.id, {
+      x: entry.pos.x + dx,
+      y: entry.pos.y + dy
+    });
+  }
   setDirty(true);
   renderCanvas();
 }
@@ -353,7 +368,18 @@ function onConnectEnd(event) {
   renderCanvas();
 }
 
-function setSelection(nodeId) {
+function setSelection(nodeId, event) {
+  const isMulti = Boolean(event?.shiftKey);
+  if (!isMulti) {
+    state.selectedNodeIds.clear();
+  }
+  if (state.selectedNodeIds.has(nodeId)) {
+    if (isMulti) {
+      state.selectedNodeIds.delete(nodeId);
+    }
+  } else {
+    state.selectedNodeIds.add(nodeId);
+  }
   state.selectedNodeId = nodeId;
   const node = state.nodes.find((entry) => entry.id === nodeId);
   if (!node) return;
@@ -381,6 +407,13 @@ function updateView() {
 
 canvasEl.addEventListener("mousedown", (event) => {
   if (event.target.closest(".node")) return;
+  if (event.shiftKey) {
+    startSelectionBox(event);
+    return;
+  }
+  state.selectedNodeIds.clear();
+  state.selectedNodeId = null;
+  renderCanvas();
   panState = { startX: event.clientX, startY: event.clientY, originX: view.x, originY: view.y };
   document.addEventListener("mousemove", onPan);
   document.addEventListener("mouseup", stopPan);
@@ -398,6 +431,74 @@ function stopPan() {
   panState = null;
   document.removeEventListener("mousemove", onPan);
   document.removeEventListener("mouseup", stopPan);
+}
+
+function startSelectionBox(event) {
+  const canvasRect = canvasEl.getBoundingClientRect();
+  const startX = event.clientX - canvasRect.left;
+  const startY = event.clientY - canvasRect.top;
+  selectionState = { startX, startY };
+  selectionRect.style.display = "block";
+  selectionRect.style.left = `${startX}px`;
+  selectionRect.style.top = `${startY}px`;
+  selectionRect.style.width = "0px";
+  selectionRect.style.height = "0px";
+  document.addEventListener("mousemove", onSelectionMove);
+  document.addEventListener("mouseup", endSelectionBox);
+}
+
+function onSelectionMove(event) {
+  if (!selectionState) return;
+  const canvasRect = canvasEl.getBoundingClientRect();
+  const currentX = event.clientX - canvasRect.left;
+  const currentY = event.clientY - canvasRect.top;
+  const left = Math.min(selectionState.startX, currentX);
+  const top = Math.min(selectionState.startY, currentY);
+  const width = Math.abs(currentX - selectionState.startX);
+  const height = Math.abs(currentY - selectionState.startY);
+  selectionRect.style.left = `${left}px`;
+  selectionRect.style.top = `${top}px`;
+  selectionRect.style.width = `${width}px`;
+  selectionRect.style.height = `${height}px`;
+}
+
+function endSelectionBox(event) {
+  if (!selectionState) return;
+  const canvasRect = canvasEl.getBoundingClientRect();
+  const endX = event.clientX - canvasRect.left;
+  const endY = event.clientY - canvasRect.top;
+  const left = Math.min(selectionState.startX, endX);
+  const top = Math.min(selectionState.startY, endY);
+  const right = Math.max(selectionState.startX, endX);
+  const bottom = Math.max(selectionState.startY, endY);
+  state.selectedNodeIds.clear();
+  for (const node of state.nodes) {
+    const bounds = getNodeWorldBounds(node.id, canvasRect);
+    if (!bounds) continue;
+    if (bounds.left < right && bounds.right > left && bounds.top < bottom && bounds.bottom > top) {
+      state.selectedNodeIds.add(node.id);
+      state.selectedNodeId = node.id;
+    }
+  }
+  selectionRect.style.display = "none";
+  selectionRect.style.width = "0px";
+  selectionRect.style.height = "0px";
+  selectionState = null;
+  document.removeEventListener("mousemove", onSelectionMove);
+  document.removeEventListener("mouseup", endSelectionBox);
+  renderCanvas();
+}
+
+function getNodeWorldBounds(nodeId, canvasRect) {
+  const nodeEl = nodesEl.querySelector(`[data-node="${nodeId}"]`);
+  if (!nodeEl) return null;
+  const rect = nodeEl.getBoundingClientRect();
+  return {
+    left: rect.left - canvasRect.left,
+    top: rect.top - canvasRect.top,
+    right: rect.right - canvasRect.left,
+    bottom: rect.bottom - canvasRect.top
+  };
 }
 
 zoomInButton.addEventListener("click", () => {
