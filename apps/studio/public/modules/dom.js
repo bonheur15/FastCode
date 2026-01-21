@@ -31,6 +31,7 @@ export const dom = {
   toggleRightButton: document.getElementById("toggle-right"),
   dockTrigger: document.getElementById("dock-trigger"),
   dockPopover: document.getElementById("dock-popover"),
+  statusPill: document.getElementById("status-pill"),
   sidebarEl: document.getElementById("sidebar"),
   inspectorEl: document.getElementById("inspector"),
   workspaceEl: document.querySelector(".workspace"),

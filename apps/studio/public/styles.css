@@ -248,6 +248,22 @@ body {
   z-index: 5;
 }
 
+.status-pill {
+  position: absolute;
+  left: 16px;
+  bottom: 16px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.9);
+  border: 1px solid var(--border);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+  box-shadow: 0 8px 18px rgba(20, 24, 28, 0.12);
+  z-index: 5;
+}
+
 .floating-dock {
   position: absolute;
   left: 16px;

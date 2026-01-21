@@ -56,6 +56,7 @@ async function loadStudio() {
 
 function setStatus(label) {
   dom.statusEl.textContent = label;
+  if (dom.statusPill) dom.statusPill.textContent = label;
 }
 
 function startStatusHeartbeat() {
