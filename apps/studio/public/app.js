@@ -227,6 +227,13 @@ function bindEvents() {
   dom.dockTrigger?.addEventListener("click", () => {
     dom.dockPopover?.classList.toggle("open");
   });
+  document.addEventListener("click", (event) => {
+    if (!dom.dockPopover || !dom.dockTrigger) return;
+    const isInside = dom.dockPopover.contains(event.target) || dom.dockTrigger.contains(event.target);
+    if (!isInside) {
+      dom.dockPopover.classList.remove("open");
+    }
+  });
 
   window.addEventListener("keydown", (event) => {
     if (event.target && ["INPUT", "TEXTAREA", "SELECT"].includes(event.target.tagName)) return;
