@@ -325,7 +325,9 @@ export function createCanvas(state, view, dom, history, renderConfigForm, resetC
   function updateView() {
     dom.nodesEl.style.transform = `translate(${view.x}px, ${view.y}px) scale(${view.scale})`;
     dom.edgesEl.style.transform = `translate(${view.x}px, ${view.y}px) scale(${view.scale})`;
-    dom.zoomLevel.textContent = `${Math.round(view.scale * 100)}%`;
+    if (dom.zoomLevel) {
+      dom.zoomLevel.textContent = `${Math.round(view.scale * 100)}%`;
+    }
   }
 
   function startSelectionBox(event) {
@@ -653,25 +655,25 @@ export function createCanvas(state, view, dom, history, renderConfigForm, resetC
       hideContextMenu();
     });
 
-    dom.zoomInButton.addEventListener("click", () => {
+    dom.zoomInButton?.addEventListener("click", () => {
       view.scale = Math.min(1.6, view.scale + 0.1);
       updateView();
       drawEdges();
       renderMinimap();
     });
 
-    dom.zoomOutButton.addEventListener("click", () => {
+    dom.zoomOutButton?.addEventListener("click", () => {
       view.scale = Math.max(0.6, view.scale - 0.1);
       updateView();
       drawEdges();
       renderMinimap();
     });
 
-    dom.fitViewButton.addEventListener("click", () => {
+    dom.fitViewButton?.addEventListener("click", () => {
       zoomToFit();
     });
 
-    dom.autoLayoutButton.addEventListener("click", () => {
+    dom.autoLayoutButton?.addEventListener("click", () => {
       layoutNodes();
       renderCanvas();
       history.setDirty(true);

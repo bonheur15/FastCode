@@ -12,15 +12,7 @@
       <div class="orb orb-two"></div>
       <div class="grid"></div>
     </div>
-    <header class="topbar compact-topbar">
-      <div class="brand minimal-brand">
-        <span class="brand-mark">FC</span>
-        <span class="brand-title">FastCode Studio</span>
-      </div>
-      <div class="status" id="status">Connecting…</div>
-    </header>
-
-    <main class="workspace hide-left hide-right">
+    <main class="workspace hide-left hide-right no-topbar">
       <aside class="sidebar hidden" id="sidebar">
         <section class="panel compact">
           <h2>Project</h2>
@@ -63,12 +55,6 @@
       </aside>
 
       <section class="canvas-panel">
-        <div class="canvas-toolbar compact-toolbar">
-          <div class="toolbar-group">
-            <button class="ghost" id="toggle-left">Library</button>
-            <button class="ghost" id="toggle-right">Inspector</button>
-          </div>
-        </div>
         <div class="canvas" id="canvas">
           <svg class="edges" id="edges"></svg>
           <div class="nodes" id="nodes"></div>
@@ -80,6 +66,11 @@
           <div class="floating-actions">
             <button class="ghost" id="save-flow">Save</button>
             <span class="dirty" id="save-status">Saved</span>
+          </div>
+          <div class="floating-dock">
+            <button class="ghost" id="toggle-left">Library</button>
+            <button class="ghost" id="toggle-right">Inspector</button>
+            <span class="status" id="status">Connecting…</span>
           </div>
         </div>
       </section>
