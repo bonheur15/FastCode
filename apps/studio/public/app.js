@@ -30,6 +30,7 @@ const toggleRightButton = document.getElementById("toggle-right");
 const sidebarEl = document.getElementById("sidebar");
 const inspectorEl = document.getElementById("inspector");
 const blockSearch = document.getElementById("block-search");
+const blockTooltip = document.getElementById("block-tooltip");
 
 const flowCount = document.getElementById("flow-count");
 const blockCount = document.getElementById("block-count");
@@ -133,24 +134,24 @@ function renderFlowList() {
 }
 
 function renderBlockLibrary() {
-  blockList.innerHTML = state.filteredBlocks
-    .map(
-      (block) => `
-        <div class="list-item block-item" data-block="${block.id}" draggable="true">
-          <div class="meta">
-            <strong>${block.displayName}</strong>
-            <small>${block.id} · ${block.kind}</small>
-          </div>
-          <span class="pill">${block.kind}</span>
-        </div>
-      `
-    )
+  const grouped = groupBlocks(state.filteredBlocks);
+  blockList.innerHTML = Object.entries(grouped)
+    .map(([category, blocks]) => renderCategory(category, blocks))
     .join("");
+
+  blockList.querySelectorAll(".category-header").forEach((header) => {
+    header.addEventListener("click", () => {
+      const section = header.closest(".category");
+      section?.classList.toggle("collapsed");
+    });
+  });
 
   blockList.querySelectorAll(".list-item").forEach((item) => {
     item.addEventListener("dragstart", (event) => {
       event.dataTransfer?.setData("text/plain", item.dataset.block ?? "");
     });
+    item.addEventListener("mouseenter", () => showBlockTooltip(item.dataset.block));
+    item.addEventListener("mouseleave", () => hideBlockTooltip());
     item.addEventListener("dblclick", () => {
       const block = state.blocks.find((entry) => entry.id === item.dataset.block);
       if (!block || !state.selectedFlow) return;
@@ -169,6 +170,73 @@ function renderBlockLibrary() {
       pushHistory();
     });
   });
+}
+
+function groupBlocks(blocks) {
+  return blocks.reduce((acc, block) => {
+    const key = (block.category ?? block.kind ?? "Other").toUpperCase();
+    acc[key] = acc[key] ?? [];
+    acc[key].push(block);
+    return acc;
+  }, {});
+}
+
+function renderCategory(category, blocks) {
+  const entries = blocks
+    .map(
+      (block) => `
+        <div class="list-item block-item" data-block="${block.id}" draggable="true">
+          <div class="meta">
+            <strong>${block.displayName}</strong>
+            <small>${block.id} · ${block.kind}</small>
+          </div>
+          <span class="pill">${block.kind}</span>
+        </div>
+      `
+    )
+    .join("");
+  return `
+    <div class="category">
+      <div class="category-header">
+        <span>${category}</span>
+        <span>${blocks.length}</span>
+      </div>
+      <div class="category-body">${entries}</div>
+    </div>
+  `;
+}
+
+function showBlockTooltip(blockId) {
+  if (!blockTooltip) return;
+  const block = state.blocks.find((entry) => entry.id === blockId);
+  if (!block) return;
+  blockTooltip.innerHTML = `
+    <h4>Inputs</h4>
+    <div class="schema">${renderSchemaList(block.inputPorts)}</div>
+    <h4>Outputs</h4>
+    <div class="schema">${renderSchemaList(block.outputPorts)}</div>
+  `;
+  blockTooltip.style.display = "block";
+  document.addEventListener("mousemove", moveTooltip);
+}
+
+function hideBlockTooltip() {
+  if (!blockTooltip) return;
+  blockTooltip.style.display = "none";
+  document.removeEventListener("mousemove", moveTooltip);
+}
+
+function moveTooltip(event) {
+  if (!blockTooltip) return;
+  blockTooltip.style.left = `${event.clientX + 12}px`;
+  blockTooltip.style.top = `${event.clientY + 12}px`;
+}
+
+function renderSchemaList(ports) {
+  if (!ports || !Object.keys(ports).length) return "<div>none</div>";
+  return Object.entries(ports)
+    .map(([name, schema]) => `<div>${name}: ${getSchemaLabel(schema)}</div>`)
+    .join("");
 }
 
 async function loadFlow(flowId) {
