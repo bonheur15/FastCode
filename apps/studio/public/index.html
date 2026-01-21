@@ -14,10 +14,10 @@
     </div>
     <header class="topbar">
       <div class="brand">
-        <span class="brand-mark">FC</span>
+        <span class="brand-mark">FastCode</span>
         <div>
-          <h1>FastCode Studio</h1>
-          <p>Visual, type-safe backend flows. Built for real devs.</p>
+          <h1>Studio</h1>
+          <p>Design, validate, and ship backend workflows with type-safe blocks.</p>
         </div>
       </div>
       <div class="status" id="status">Connecting…</div>
@@ -25,7 +25,7 @@
 
     <main class="layout">
       <section class="panel project">
-        <h2>Project</h2>
+        <h2>Project Overview</h2>
         <div class="card" id="project-card">
           <div class="card-title">Loading…</div>
           <div class="card-meta">No project data yet.</div>
@@ -40,9 +40,13 @@
             <span class="value" id="block-count">0</span>
           </div>
           <div>
-            <span class="label">Mode</span>
+            <span class="label">Runtime</span>
             <span class="value" id="runtime-mode">—</span>
           </div>
+        </div>
+        <div class="card note">
+          <div class="card-title">Environment</div>
+          <div class="card-meta">Local daemon running in interpreted mode.</div>
         </div>
       </section>
 
@@ -55,14 +59,18 @@
         <h2>Flow Inspector</h2>
         <div class="card" id="flow-details">
           <div class="card-title">Select a flow</div>
-          <div class="card-meta">Inspect nodes, ports, and run fixtures.</div>
+          <div class="card-meta">Review nodes, contracts, and run a fixture.</div>
         </div>
         <div class="card run">
           <div class="card-title">Run Flow</div>
           <label>Input JSON</label>
           <textarea id="flow-input" rows="8">{}</textarea>
-          <button id="run-flow">Run</button>
+          <button id="run-flow">Run Flow</button>
           <pre id="flow-output" class="output">Output appears here.</pre>
+        </div>
+        <div class="card timeline">
+          <div class="card-title">Trace Preview</div>
+          <div class="card-meta">Execution traces appear after a run.</div>
         </div>
       </section>
 
