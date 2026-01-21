@@ -202,6 +202,11 @@ body {
   cursor: pointer;
 }
 
+.ghost:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
 .dirty {
   font-size: 11px;
   letter-spacing: 0.12em;

@@ -20,6 +20,8 @@ const fitViewButton = document.getElementById("fit-view");
 const autoLayoutButton = document.getElementById("auto-layout");
 const saveFlowButton = document.getElementById("save-flow");
 const saveStatus = document.getElementById("save-status");
+const undoButton = document.getElementById("undo-action");
+const redoButton = document.getElementById("redo-action");
 
 const flowCount = document.getElementById("flow-count");
 const blockCount = document.getElementById("block-count");
@@ -45,6 +47,10 @@ const view = {
 };
 
 const GRID_SIZE = 20;
+const history = {
+  past: [],
+  future: []
+};
 
 let connectState = null;
 let dragState = null;
@@ -142,6 +148,7 @@ function renderBlockLibrary() {
       renderCanvas();
       setSelection(newNode.id);
       setDirty(true);
+      pushHistory();
     });
   });
 }
@@ -167,6 +174,7 @@ async function loadFlow(flowId) {
       <div class="card-meta">Select a node to edit settings.</div>
     `;
   }
+  resetHistory();
 }
 
 function loadLayout(flow) {
@@ -377,6 +385,9 @@ function onDrag(event) {
 }
 
 function stopDrag() {
+  if (dragState) {
+    pushHistory();
+  }
   dragState = null;
   document.removeEventListener("mousemove", onDrag);
   document.removeEventListener("mouseup", stopDrag);
@@ -436,6 +447,7 @@ function onConnectEnd(event) {
         to: { node: nodeEl.dataset.node, port: target.dataset.portDot }
       });
       setDirty(true);
+      pushHistory();
     }
   }
   connectState = null;
@@ -494,6 +506,7 @@ function renderConfigForm(node, block) {
       const value = parseFieldValue(target.value, type);
       node.config = { ...(node.config ?? {}), [key]: value };
       setDirty(true);
+      pushHistory();
     });
   });
 }
@@ -782,6 +795,7 @@ autoLayoutButton.addEventListener("click", () => {
   layoutNodes();
   renderCanvas();
   setDirty(true);
+  pushHistory();
 });
 
 saveFlowButton.addEventListener("click", async () => {
@@ -798,6 +812,22 @@ saveFlowButton.addEventListener("click", async () => {
     saveStatus.textContent = "Save failed";
     saveStatus.classList.add("unsaved");
   }
+});
+
+undoButton.addEventListener("click", () => {
+  if (history.past.length <= 1) return;
+  const current = history.past.pop();
+  if (current) history.future.unshift(current);
+  const previous = history.past[history.past.length - 1];
+  if (previous) restoreState(previous);
+});
+
+redoButton.addEventListener("click", () => {
+  if (!history.future.length) return;
+  const next = history.future.shift();
+  if (!next) return;
+  history.past.push(next);
+  restoreState(next);
 });
 
 runButton.addEventListener("click", async () => {
@@ -864,4 +894,53 @@ function setDirty(isDirty) {
   state.dirty = isDirty;
   saveStatus.textContent = isDirty ? "Unsaved" : "Saved";
   saveStatus.classList.toggle("unsaved", isDirty);
+}
+
+function snapshotState() {
+  return {
+    nodes: JSON.parse(JSON.stringify(state.nodes)),
+    edges: JSON.parse(JSON.stringify(state.edges)),
+    positions: Array.from(state.positions.entries()).map(([id, pos]) => [id, { ...pos }]),
+    selectedNodeId: state.selectedNodeId,
+    selectedNodeIds: Array.from(state.selectedNodeIds)
+  };
+}
+
+function restoreState(snapshot) {
+  state.nodes = snapshot.nodes.map((node) => ({ ...node }));
+  state.edges = snapshot.edges.map((edge) => ({ ...edge }));
+  state.positions = new Map(snapshot.positions.map(([id, pos]) => [id, { ...pos }]));
+  state.selectedNodeId = snapshot.selectedNodeId ?? null;
+  state.selectedNodeIds = new Set(snapshot.selectedNodeIds ?? []);
+  renderCanvas();
+  if (state.selectedNodeId) {
+    const node = state.nodes.find((entry) => entry.id === state.selectedNodeId);
+    if (node) {
+      renderConfigForm(node, resolveBlock(node.blockRef));
+    }
+  } else if (configPanel) {
+    configPanel.innerHTML = `
+      <div class="card-title">Configuration</div>
+      <div class="card-meta">Select a node to edit settings.</div>
+    `;
+  }
+  updateHistoryButtons();
+}
+
+function pushHistory() {
+  history.past.push(snapshotState());
+  history.future = [];
+  updateHistoryButtons();
+}
+
+function resetHistory() {
+  history.past = [snapshotState()];
+  history.future = [];
+  updateHistoryButtons();
+}
+
+function updateHistoryButtons() {
+  if (!undoButton || !redoButton) return;
+  undoButton.disabled = history.past.length <= 1;
+  redoButton.disabled = history.future.length === 0;
 }
