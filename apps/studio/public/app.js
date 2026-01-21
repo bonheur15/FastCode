@@ -13,6 +13,7 @@ const edgesEl = document.getElementById("edges");
 const canvasEl = document.getElementById("canvas");
 const selectionRect = document.getElementById("selection-rect");
 const minimapEl = document.getElementById("minimap");
+const contextMenu = document.getElementById("context-menu");
 const zoomInButton = document.getElementById("zoom-in");
 const zoomOutButton = document.getElementById("zoom-out");
 const zoomLevel = document.getElementById("zoom-level");
@@ -59,6 +60,7 @@ let connectState = null;
 let dragState = null;
 let selectionState = null;
 let panState = null;
+let hoverEdgeId = null;
 
 async function fetchJson(path) {
   const res = await fetch(path);
@@ -322,6 +324,15 @@ function drawEdges(preview) {
     if (!from || !to) continue;
     const path = renderEdgePath(from, to, false, null, edge.id === state.selectedEdgeId);
     path.dataset.edge = edge.id;
+    path.classList.add("edge-path");
+    path.addEventListener("mouseenter", () => {
+      hoverEdgeId = edge.id;
+      path.classList.add("hovered");
+    });
+    path.addEventListener("mouseleave", () => {
+      hoverEdgeId = null;
+      path.classList.remove("hovered");
+    });
     path.addEventListener("click", (event) => {
       event.stopPropagation();
       state.selectedEdgeId = edge.id;
@@ -385,6 +396,9 @@ function startDrag(event, nodeId) {
 
 function onDrag(event) {
   if (!dragState) return;
+  if (dragState.nodeIds.length > 1) {
+    nodesEl.classList.add("dragging");
+  }
   const dx = (event.clientX - dragState.startX) / view.scale;
   const dy = (event.clientY - dragState.startY) / view.scale;
   for (const entry of dragState.origins) {
@@ -402,6 +416,7 @@ function stopDrag() {
   if (dragState) {
     pushHistory();
   }
+  nodesEl.classList.remove("dragging");
   dragState = null;
   document.removeEventListener("mousemove", onDrag);
   document.removeEventListener("mouseup", stopDrag);
@@ -697,6 +712,7 @@ canvasEl.addEventListener("mousedown", (event) => {
     startSelectionBox(event);
     return;
   }
+  hideContextMenu();
   state.selectedNodeIds.clear();
   state.selectedNodeId = null;
   state.selectedEdgeId = null;
@@ -895,6 +911,40 @@ window.addEventListener("resize", () => {
   drawEdges();
 });
 
+canvasEl.addEventListener("contextmenu", (event) => {
+  event.preventDefault();
+  const targetNode = event.target.closest(".node");
+  const targetEdge = event.target.closest(".edge-path");
+  if (targetNode) {
+    const nodeId = targetNode.dataset.node;
+    if (nodeId) {
+      state.selectedNodeIds = new Set([nodeId]);
+      state.selectedNodeId = nodeId;
+      state.selectedEdgeId = null;
+      renderCanvas();
+      showContextMenu(event.clientX, event.clientY, [
+        { label: "Duplicate node", action: () => duplicateSelection() },
+        { label: "Delete node", action: () => deleteSelection() }
+      ]);
+      return;
+    }
+  }
+  if (targetEdge) {
+    const edgeId = targetEdge.dataset.edge;
+    if (edgeId) {
+      state.selectedEdgeId = edgeId;
+      state.selectedNodeIds.clear();
+      state.selectedNodeId = null;
+      renderCanvas();
+      showContextMenu(event.clientX, event.clientY, [
+        { label: "Delete edge", action: () => deleteSelection() }
+      ]);
+      return;
+    }
+  }
+  hideContextMenu();
+});
+
 window.addEventListener("keydown", (event) => {
   if (event.target && ["INPUT", "TEXTAREA", "SELECT"].includes(event.target.tagName)) return;
   if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "d") {
@@ -1038,4 +1088,32 @@ function duplicateSelection() {
   setDirty(true);
   pushHistory();
   renderCanvas();
+}
+
+function showContextMenu(x, y, items) {
+  if (!contextMenu) return;
+  contextMenu.innerHTML = items
+    .map(
+      (item, idx) =>
+        `<button data-context-index="${idx}" type="button">${item.label}</button>`
+    )
+    .join("");
+  const rect = canvasEl.getBoundingClientRect();
+  contextMenu.style.left = `${x - rect.left}px`;
+  contextMenu.style.top = `${y - rect.top}px`;
+  contextMenu.style.display = "block";
+  contextMenu.querySelectorAll("button").forEach((button) => {
+    button.addEventListener("click", () => {
+      const index = Number(button.dataset.contextIndex ?? "0");
+      const selected = items[index];
+      hideContextMenu();
+      selected?.action();
+    });
+  });
+}
+
+function hideContextMenu() {
+  if (!contextMenu) return;
+  contextMenu.style.display = "none";
+  contextMenu.innerHTML = "";
 }

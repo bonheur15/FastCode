@@ -256,6 +256,10 @@ body {
   transform-origin: 0 0;
 }
 
+.nodes.dragging .node {
+  transition: box-shadow 0.2s ease, border-color 0.2s ease, transform 0.12s ease;
+}
+
 .selection-rect {
   position: absolute;
   border: 1px dashed var(--accent);
@@ -291,7 +295,7 @@ body {
   box-shadow: 0 12px 24px rgba(20, 24, 28, 0.12);
   padding: 12px 12px 14px;
   cursor: grab;
-  transition: box-shadow 0.2s ease, border-color 0.2s ease, transform 0.12s ease;
+  transition: box-shadow 0.2s ease, border-color 0.2s ease, transform 0.12s ease, left 0.14s ease, top 0.14s ease;
   will-change: transform;
 }
 
@@ -333,6 +337,14 @@ body {
   color: var(--muted);
 }
 
+.port:hover {
+  color: var(--ink);
+}
+
+.port:hover .dot {
+  box-shadow: 0 0 0 4px rgba(33, 80, 109, 0.12);
+}
+
 .port.invalid {
   color: #b42318;
 }
@@ -361,6 +373,45 @@ body {
 
 .port.invalid .dot {
   border-color: #b42318;
+}
+
+.edge-path {
+  transition: stroke 0.15s ease, stroke-width 0.15s ease, opacity 0.15s ease;
+}
+
+.edge-path.hovered {
+  stroke: #21506d;
+  stroke-width: 3;
+  opacity: 0.7;
+}
+
+.context-menu {
+  position: absolute;
+  min-width: 180px;
+  background: #ffffff;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  box-shadow: 0 12px 24px rgba(20, 24, 28, 0.18);
+  padding: 8px;
+  z-index: 10;
+  display: none;
+}
+
+.context-menu button {
+  width: 100%;
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: none;
+  background: transparent;
+  text-align: left;
+  color: var(--ink);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.context-menu button:hover {
+  background: rgba(33, 80, 109, 0.08);
 }
 
 h2 {
