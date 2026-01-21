@@ -412,7 +412,13 @@ runButton.addEventListener("click", async () => {
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ input })
     });
-    const data = await res.json();
+    const raw = await res.text();
+    let data = null;
+    try {
+      data = JSON.parse(raw);
+    } catch {
+      data = { error: raw || "Non-JSON response" };
+    }
     flowOutput.textContent = JSON.stringify(data.outputs ?? data, null, 2);
     if (Array.isArray(data.traces)) {
       tracePanel.innerHTML = data.traces
