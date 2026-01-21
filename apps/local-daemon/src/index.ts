@@ -80,7 +80,9 @@ async function handleApi(req: Request, url: URL) {
       kind: block.kind,
       purity: block.purity,
       inputPorts: block.inputPorts,
-      outputPorts: block.outputPorts
+      outputPorts: block.outputPorts,
+      configSchema: block.configSchema ?? null,
+      ui: block.ui ?? null
     }));
     return json(blocks);
   }

@@ -6,6 +6,7 @@ const flowDetails = document.getElementById("flow-details");
 const flowInput = document.getElementById("flow-input");
 const flowOutput = document.getElementById("flow-output");
 const tracePanel = document.getElementById("trace-panel");
+const configPanel = document.getElementById("config-panel");
 const runButton = document.getElementById("run-flow");
 const nodesEl = document.getElementById("nodes");
 const edgesEl = document.getElementById("edges");
@@ -160,6 +161,12 @@ async function loadFlow(flowId) {
     <div class="card-title">${flow.name}</div>
     <div class="card-meta">${flow.nodes.length} nodes · ${flow.edges.length} edges</div>
   `;
+  if (configPanel) {
+    configPanel.innerHTML = `
+      <div class="card-title">Configuration</div>
+      <div class="card-meta">Select a node to edit settings.</div>
+    `;
+  }
 }
 
 function loadLayout(flow) {
@@ -458,7 +465,88 @@ function setSelection(nodeId, event) {
     <div class="card-title">${block?.displayName ?? node.blockRef}</div>
     <div class="card-meta">${node.kind} · ${node.id}</div>
   `;
+  renderConfigForm(node, block);
   renderCanvas();
+}
+
+function renderConfigForm(node, block) {
+  if (!configPanel) return;
+  if (!block?.configSchema?.properties) {
+    configPanel.innerHTML = `
+      <div class="card-title">Configuration</div>
+      <div class="card-meta">No configurable fields for this block.</div>
+    `;
+    return;
+  }
+  const fields = Object.entries(block.configSchema.properties)
+    .map(([key, schema]) => renderField(node, key, schema))
+    .join("");
+  configPanel.innerHTML = `
+    <div class="card-title">Configuration</div>
+    ${fields || `<div class="card-meta">No configurable fields for this block.</div>`}
+  `;
+  configPanel.querySelectorAll("[data-config-key]").forEach((input) => {
+    input.addEventListener("change", (event) => {
+      const target = event.target;
+      if (!target) return;
+      const key = target.dataset.configKey;
+      const type = target.dataset.configType;
+      const value = parseFieldValue(target.value, type);
+      node.config = { ...(node.config ?? {}), [key]: value };
+      setDirty(true);
+    });
+  });
+}
+
+function renderField(node, key, schema) {
+  const type = schema?.type ?? "string";
+  const value = node.config?.[key];
+  if (type === "boolean") {
+    return `
+      <div class="field">
+        <label>${key}</label>
+        <select data-config-key="${key}" data-config-type="boolean">
+          <option value="true" ${value === true ? "selected" : ""}>true</option>
+          <option value="false" ${value === false ? "selected" : ""}>false</option>
+        </select>
+      </div>
+    `;
+  }
+  if (type === "number") {
+    return `
+      <div class="field">
+        <label>${key}</label>
+        <input type="number" data-config-key="${key}" data-config-type="number" value="${value ?? ""}" />
+      </div>
+    `;
+  }
+  if (type === "object") {
+    return `
+      <div class="field">
+        <label>${key}</label>
+        <textarea rows="4" data-config-key="${key}" data-config-type="object">${value ? JSON.stringify(value, null, 2) : "{}"}</textarea>
+      </div>
+    `;
+  }
+  return `
+    <div class="field">
+      <label>${key}</label>
+      <input type="text" data-config-key="${key}" data-config-type="string" value="${value ?? ""}" />
+    </div>
+  `;
+}
+
+function parseFieldValue(value, type) {
+  if (type === "number") return Number(value);
+  if (type === "boolean") return value === "true";
+  if (type === "object") {
+    try {
+      return JSON.parse(value || "{}");
+    } catch {
+      return {};
+    }
+  }
+  return value;
 }
 
 function getCanvasCenter() {

@@ -436,6 +436,30 @@ textarea {
   background: #fff;
 }
 
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.field label {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--muted);
+}
+
+.field input,
+.field select {
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  padding: 8px 10px;
+  font-size: 13px;
+  font-family: "Courier New", Courier, monospace;
+  background: #fff;
+}
+
 button {
   margin-top: 12px;
   padding: 10px 16px;
