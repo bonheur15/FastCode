@@ -312,6 +312,20 @@ body {
   color: var(--muted);
 }
 
+.port.invalid {
+  color: #b42318;
+}
+
+.port .badge {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+  background: rgba(20, 24, 28, 0.06);
+  padding: 2px 6px;
+  border-radius: 999px;
+}
+
 .port .dot {
   width: 10px;
   height: 10px;
@@ -322,6 +336,10 @@ body {
 
 .port.output .dot {
   border-color: #2b2b2b;
+}
+
+.port.invalid .dot {
+  border-color: #b42318;
 }
 
 h2 {

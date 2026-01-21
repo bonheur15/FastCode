@@ -233,15 +233,17 @@ function renderCanvas() {
 
 function renderPorts(ports, type) {
   return Object.keys(ports)
-    .map(
-      (port) => `
+    .map((port) => {
+      const label = getSchemaLabel(ports[port]);
+      return `
         <div class="port ${type}" data-port="${port}" data-kind="${type}">
           ${type === "input" ? `<span class="dot" data-port-dot="${port}" data-kind="${type}"></span>` : ""}
           <span>${port}</span>
+          <span class="badge">${label}</span>
           ${type === "output" ? `<span class="dot" data-port-dot="${port}" data-kind="${type}"></span>` : ""}
         </div>
-      `
-    )
+      `;
+    })
     .join("");
 }
 
@@ -249,6 +251,47 @@ function resolveBlock(blockRef) {
   if (!blockRef) return null;
   const id = blockRef.includes("/") ? blockRef.split("/")[1].split("@")[0] : blockRef;
   return state.blocks.find((block) => block.id === id) ?? null;
+}
+
+function getSchemaLabel(schema) {
+  if (!schema) return "any";
+  if (schema.$ref) {
+    const ref = schema.$ref.split("/").pop() ?? schema.$ref;
+    return ref.replace(".schema.json", "");
+  }
+  if (Array.isArray(schema.type)) {
+    return schema.type.join("|");
+  }
+  return schema.type ?? "any";
+}
+
+function getPortSchema(nodeId, port, kind) {
+  const node = state.nodes.find((entry) => entry.id === nodeId);
+  if (!node) return null;
+  const block = resolveBlock(node.blockRef);
+  if (!block) return null;
+  return kind === "input" ? block.inputPorts?.[port] : block.outputPorts?.[port];
+}
+
+function isCompatible(outputSchema, inputSchema) {
+  if (!inputSchema || !outputSchema) return true;
+  const inputType = inputSchema.type ?? null;
+  const outputType = outputSchema.type ?? null;
+  if (!inputType || !outputType) return true;
+  const inputTypes = Array.isArray(inputType) ? inputType : [inputType];
+  const outputTypes = Array.isArray(outputType) ? outputType : [outputType];
+  return outputTypes.some((type) => inputTypes.includes(type));
+}
+
+function clearPortHighlights() {
+  nodesEl.querySelectorAll(".port.invalid").forEach((el) => el.classList.remove("invalid"));
+}
+
+function setPortHighlight(nodeId, port, invalid) {
+  if (!nodeId) return;
+  const portEl = nodesEl.querySelector(`[data-node="${nodeId}"] [data-port="${port}"]`);
+  if (!portEl) return;
+  portEl.classList.toggle("invalid", invalid);
 }
 
 function drawEdges(preview) {
@@ -261,17 +304,17 @@ function drawEdges(preview) {
     edgesEl.appendChild(renderEdgePath(from, to));
   }
   if (preview) {
-    edgesEl.appendChild(renderEdgePath(preview.from, preview.to, true));
+    edgesEl.appendChild(renderEdgePath(preview.from, preview.to, true, preview.color));
   }
 }
 
-function renderEdgePath(from, to, preview = false) {
+function renderEdgePath(from, to, preview = false, color) {
   const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
   const dx = Math.max(80, Math.abs(to.x - from.x) * 0.5);
   const d = `M ${from.x} ${from.y} C ${from.x + dx} ${from.y}, ${to.x - dx} ${to.y}, ${to.x} ${to.y}`;
   path.setAttribute("d", d);
   path.setAttribute("fill", "none");
-  path.setAttribute("stroke", preview ? "#21506d" : "#2b2b2b");
+  path.setAttribute("stroke", color ?? (preview ? "#21506d" : "#2b2b2b"));
   path.setAttribute("stroke-width", preview ? "2.5" : "2");
   path.setAttribute("stroke-opacity", preview ? "0.6" : "0.4");
   return path;
@@ -349,7 +392,18 @@ function onConnectMove(event) {
     x: event.clientX - canvasRect.left,
     y: event.clientY - canvasRect.top
   };
-  drawEdges({ from: connectState.from, to });
+  clearPortHighlights();
+  const target = document.elementFromPoint(event.clientX, event.clientY);
+  let previewColor = "#21506d";
+  if (target?.dataset?.portDot && target.dataset.kind === "input") {
+    const nodeEl = target.closest(".node");
+    const inputSchema = getPortSchema(nodeEl?.dataset?.node, target.dataset.portDot, "input");
+    const outputSchema = getPortSchema(connectState.nodeId, connectState.port, "output");
+    const valid = isCompatible(outputSchema, inputSchema);
+    previewColor = valid ? "#21506d" : "#b42318";
+    setPortHighlight(nodeEl?.dataset?.node, target.dataset.portDot, !valid);
+  }
+  drawEdges({ from: connectState.from, to, color: previewColor });
 }
 
 function onConnectEnd(event) {
@@ -358,6 +412,17 @@ function onConnectEnd(event) {
   if (target?.dataset?.portDot && target.dataset.kind === "input") {
     const nodeEl = target.closest(".node");
     if (nodeEl) {
+      const inputSchema = getPortSchema(nodeEl.dataset.node, target.dataset.portDot, "input");
+      const outputSchema = getPortSchema(connectState.nodeId, connectState.port, "output");
+      const valid = isCompatible(outputSchema, inputSchema);
+      if (!valid) {
+        connectState = null;
+        clearPortHighlights();
+        document.removeEventListener("mousemove", onConnectMove);
+        document.removeEventListener("mouseup", onConnectEnd);
+        renderCanvas();
+        return;
+      }
       state.edges.push({
         id: `edge_${Date.now()}`,
         from: { node: connectState.nodeId, port: connectState.port },
@@ -367,6 +432,7 @@ function onConnectEnd(event) {
     }
   }
   connectState = null;
+  clearPortHighlights();
   document.removeEventListener("mousemove", onConnectMove);
   document.removeEventListener("mouseup", onConnectEnd);
   renderCanvas();
